@@ -1,6 +1,6 @@
 // EvAnalyse : données servies derrière le code d'accès.
 // Si NOTION_TOKEN est défini (intégration Notion partagée sur Joueurs, Games, Stats, Axes, Matchs et Adversaires), lecture en direct ; sinon instantané du 02/12.
-const ACCESS = process.env.ACCESS_CODE || 'mystic-7Q4K';
+const authOf = require('./_auth');
 const DS = {
   players: '42a698f8-388f-81d0-9d00-000b09e41ffd',
   games: '42a698f8-388f-8138-8758-000b600721c4',
@@ -57,7 +57,7 @@ const nid = id => id.replace(/-/g, '');
 const ms = p => p && p.multi_select ? p.multi_select.map(o => o.name) : [];
 const wlOf = p => !p ? '' : p.formula ? (p.formula.string || String(p.formula.number ?? '')) : txt(p);
 
-async function fromNotion(token) {
+async function fromNotion(token, auth) {
   const opt = id => queryAll(id, token).catch(() => []);
   const [P1, G, S1, A1, M, T, P2, S2, A2, PL] = await Promise.all([queryAll(DS.players, token), queryAll(DS.games, token), queryAll(DS.stats, token), queryAll(DS.axes, token),
     opt(DS.matchs), opt(DS.teams), opt(DS.playersNfn), opt(DS.statsNfn), opt(DS.axesNfn), opt(DS.plans)]);
@@ -76,16 +76,29 @@ async function fromNotion(token) {
   const players = [...new Set(Object.values(pname))].filter(n => stats.some(s => s.player === n)).map(n => ({ id: n, name: n }));
   const plans = PL.map(x => { const p = x.properties; return { id: nid(x.id), name: txt(p['Nom']), space: sel(p['Espace']) || 'Mystic', opp: txt(p['Adversaire']), date: dt(p['Date du match']),
     bans: [1,2,3].map(i => sel(p['Ban ' + i]) || ''), picks: [1,2,3,4,5].map(i => sel(p['Pick ' + i]) || ''), format: sel(p['Format']) || 'BO3', pub: !!(p['Publié'] || {}).checkbox, pubDate: dt(p['Publié le']), notes: txt(p['Notes']), by: txt(p['Préparé par']), edited: x.last_edited_time }; });
-  return { source: 'notion', players, games, stats, axes, matchs, teams, plans, pid };
+  /* Espaces étanches : on ne renvoie que les données des espaces du code d'accès */
+  const SP = { mystic: 'Mystic', nyffin: 'NYFFIN' };
+  const ok = t => auth.teams.includes(t), coach = t => auth.coach.includes(t);
+  const gameSpace = g => (g.space === 'NYFFIN' ? 'nyffin' : 'mystic');
+  const gamesF = games.filter(g => ok(gameSpace(g)));
+  const gIds = new Set(gamesF.map(g => g.id));
+  const P1n = new Set(P1.map(p => txt(p.properties['Pseudo']))), P2n = new Set(P2.map(p => txt(p.properties['Pseudo'])));
+  const statsF = stats.filter(s => gIds.has(s.game));
+  const axesF = axes.filter(a => ok(a.space) && (coach(a.space) || a.status !== 'Brouillon (non publié)'));
+  const plansF = plans.filter(pl => { const t = pl.space === 'NYFFIN' ? 'nyffin' : 'mystic'; return ok(t) && (coach(t) || pl.pub); });
+  const pidF = { mystic: ok('mystic') ? pid.mystic : {}, nyffin: ok('nyffin') ? pid.nyffin : {} };
+  const playersF = players.filter(p => (ok('mystic') && P1n.has(p.name)) || (ok('nyffin') && P2n.has(p.name)));
+  return { source: 'notion', auth, players: playersF, games: gamesF, stats: statsF, axes: axesF, matchs, teams, plans: plansF, pid: pidF };
 }
 
 module.exports = async (req, res) => {
-  res.setHeader('Cache-Control', 'no-store');
-  if ((req.headers['x-access-code'] || '') !== ACCESS) { res.statusCode = 401; return res.end(JSON.stringify({ error: 'code' })); }
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  const auth = authOf(req);
+  if (!auth) { res.statusCode = 401; return res.end(JSON.stringify({ error: 'code' })); }
+  const snap = extra => auth.teams.includes('mystic') ? { ...SNAP, ...extra, auth, source: 'snapshot', asOf: '02/12' } : { players: [], games: [], stats: [], axes: [], auth, source: 'snapshot', asOf: '—', ...extra };
   if (process.env.NOTION_TOKEN) {
-    try { return res.end(JSON.stringify(await fromNotion(process.env.NOTION_TOKEN))); }
-    catch (e) { const d = { ...SNAP, source: 'snapshot', asOf: '02/12', error: String(e.message) }; return res.end(JSON.stringify(d)); }
+    try { return res.end(JSON.stringify(await fromNotion(process.env.NOTION_TOKEN, auth))); }
+    catch (e) { return res.end(JSON.stringify(snap({ error: String(e.message) }))); }
   }
-  res.end(JSON.stringify({ ...SNAP, source: 'snapshot', asOf: '02/12' }));
+  res.end(JSON.stringify(snap({})));
 };

@@ -8,4 +8,4 @@ Appli d'analyse EVA pour Divergentes Mystic et NYFFIN : stats joueurs, maps, mat
 
 Variables d'environnement Vercel :
 - `NOTION_TOKEN` : secret de l'intégration Notion (connectée à l'espace QG de Zer0).
-- `ACCESS_CODE` : code d'accès de l'équipe (défaut : mystic-7Q4K).
+- `ACCESS_CODES` : codes individuels (JSON code → joueur, espaces, accès coach). Pas de code par défaut.

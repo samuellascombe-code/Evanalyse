@@ -1,5 +1,13 @@
 // EvAnalyse : écritures Notion (préparations de pick & ban, axes de progression), même format que le connecteur Notion de l'artefact.
-const ACCESS = process.env.ACCESS_CODE || 'mystic-7Q4K';
+const authOf = require('./_auth');
+const PLANS = '42c698f8-388f-8142-8c29-000b2e75761d', AX = { '42a698f8-388f-81a4-b7ea-000ba3dc094b': 'mystic', '42a698f8-388f-815f-9a3c-000b832f0b6d': 'nyffin' };
+const PLAYERS = { mystic: '42a698f8-388f-81d0-9d00-000b09e41ffd', nyffin: '42a698f8-388f-81cc-80cf-000be9c86b2a' };
+const ENGAGE_KEYS = ['Engagé', 'date:Engagé le:start', 'date:Engagé le:is_datetime'];
+const plain = p => p ? (p.title || p.rich_text || []).map(t => t.plain_text).join('') : '';
+async function playerPageId(team, me, H) {
+  const r = await fetch(`https://api.notion.com/v1/data_sources/${PLAYERS[team]}/query`, { method: 'POST', headers: H, body: JSON.stringify({ page_size: 100 }) });
+  const j = await r.json(); const p = (j.results || []).find(x => plain(x.properties['Pseudo']) === me); return p ? p.id.replace(/-/g, '') : null;
+}
 const ALLOWED_DS = ['42c698f8-388f-8142-8c29-000b2e75761d', '42a698f8-388f-81a4-b7ea-000ba3dc094b', '42a698f8-388f-815f-9a3c-000b832f0b6d'];
 const T = {
   title: ['Nom', 'Axe'],
@@ -29,7 +37,8 @@ function toRest(flat) {
 }
 module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  if ((req.headers['x-access-code'] || '') !== ACCESS) { res.statusCode = 401; return res.end('{"error":"code"}'); }
+  const auth = authOf(req);
+  if (!auth) { res.statusCode = 401; return res.end('{"error":"code"}'); }
   const token = process.env.NOTION_TOKEN;
   if (req.method !== 'POST') { res.statusCode = 405; return res.end('{"error":"méthode"}'); }
   if (!token) { res.statusCode = 503; return res.end(JSON.stringify({ error: 'écriture indisponible : NOTION_TOKEN non configuré sur Vercel' })); }
@@ -39,12 +48,25 @@ module.exports = async (req, res) => {
   try {
     if (tool === 'notion-update-page') {
       const id = uuid(args.page_id); if (!id) throw new Error('page invalide');
+      const pg = await fetch(`https://api.notion.com/v1/pages/${id}`, { headers: H }).then(r => r.json());
+      const ds = uuid(pg.parent && pg.parent.data_source_id);
+      let team = AX[ds] || (ds === PLANS ? (((pg.properties['Espace'] || {}).select || {}).name === 'NYFFIN' ? 'nyffin' : 'mystic') : null);
+      if (!team || !auth.teams.includes(team)) { res.statusCode = 403; return res.end('{"error":"page hors de ton espace"}'); }
+      if (!auth.coach.includes(team)) {
+        const keys = Object.keys(args.properties || {});
+        const pidMe = AX[ds] ? await playerPageId(team, auth.me, H) : null;
+        const own = AX[ds] && pidMe && ((pg.properties['Joueur'] || {}).relation || []).some(x => x.id.replace(/-/g, '') === pidMe);
+        if (!(AX[ds] && keys.every(k => ENGAGE_KEYS.includes(k)) && own)) { res.statusCode = 403; return res.end('{"error":"réservé aux coachs"}'); }
+      }
       const r = await fetch(`https://api.notion.com/v1/pages/${id}`, { method: 'PATCH', headers: H, body: JSON.stringify({ properties: toRest(args.properties) }) });
       const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.message || 'notion ' + r.status);
       return res.end(JSON.stringify({ page_id: j.id }));
     }
     if (tool === 'notion-create-pages') {
       const ds = uuid(args.parent && args.parent.data_source_id); if (!ALLOWED_DS.includes(ds)) throw new Error('base refusée');
+      const sp = ds === PLANS ? (((args.pages || [])[0] || {}).properties || {})['Espace'] : null;
+      const team = AX[ds] || (sp === 'NYFFIN' ? 'nyffin' : 'mystic');
+      if (!auth.teams.includes(team) || !auth.coach.includes(team)) { res.statusCode = 403; return res.end('{"error":"réservé aux coachs"}'); }
       const pages = [];
       for (const pg of (args.pages || []).slice(0, 5)) {
         const r = await fetch('https://api.notion.com/v1/pages', { method: 'POST', headers: H, body: JSON.stringify({ parent: { type: 'data_source_id', data_source_id: ds }, properties: toRest(pg.properties) }) });

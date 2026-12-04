@@ -462,8 +462,9 @@ const COACHES = {mystic:['Paascool','Zer0'], nyffin:['Zer0','Squll']};
 let prefs = {me:'', coach:false};
 try { prefs = {...prefs, ...JSON.parse(localStorage.getItem('evanalyse-prefs') || '{}')}; } catch {}
 const savePrefs = () => { try { localStorage.setItem('evanalyse-prefs', JSON.stringify(prefs)); } catch {} };
-const isCoach = () => COACHES[team].includes(prefs.me);
-const canNyffin = () => ROSTER.nyffin.some(x => x[0] === prefs.me);
+let AUTH = null;
+const isCoach = () => !!(AUTH && AUTH.coach.includes(team));
+const canNyffin = () => !!(AUTH && AUTH.teams.includes('nyffin'));
 const coachOn = () => isCoach() && prefs.coach;
 
 /* ---------- Notion ---------- */
@@ -551,6 +552,8 @@ async function loadNotion() {
     if (r.status === 401) { code = ''; try { localStorage.removeItem('evanalyse-code'); } catch {} setStatus('Code incorrect', false); render(); return; }
     const d = await r.json();
     data = d; live = d.source === 'notion';
+    AUTH = d.auth || null;
+    if (AUTH) { prefs.me = AUTH.me; if (!isCoach()) prefs.coach = false; savePrefs(); if (!AUTH.teams.includes(team)) { setTeam(AUTH.home || AUTH.teams[0]); } else updateMe(); }
     setStatus((live ? 'Notion en direct · ' : 'Données du ' + (d.asOf || '02/12') + ' · ') + d.games.length + ' games · ' + new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), live);
   } catch (e) { setStatus('Serveur injoignable', false); }
   render();
@@ -558,10 +561,10 @@ async function loadNotion() {
 function vLogin() {
   return `<div style="display:flex;flex-direction:column;gap:14px;padding-top:30px;max-width:420px">
     <h1>${claw()}Accès équipe</h1>
-    <div class="sub">EvAnalyse est réservé au staff et aux joueurs. Entre le code d'accès qu'on t'a transmis.</div>
+    <div class="sub">EvAnalyse est réservé au staff et aux joueurs. Entre ton code personnel (MYSTIC-xxxx ou NYFFIN-xxxx).</div>
     <form id="login" style="display:flex;flex-direction:column;gap:10px">
       <label for="codeIn" class="lbl">CODE D'ACCÈS</label>
-      <input id="codeIn" class="inp" autocomplete="off" style="padding:12px;font-size:16px">
+      <input id="codeIn" class="inp" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MYSTIC-XXXX" style="padding:12px;font-size:16px;text-transform:uppercase;letter-spacing:.06em">
       <button class="btn on" type="submit">Entrer</button>
     </form></div>`;
 }
@@ -1057,10 +1060,9 @@ function vMenu() {
   const r = ROSTER[team];
   return `<div style="display:flex;align-items:center"><b style="font:700 18px 'Chakra Petch'">Menu</b><button class="btn" data-close="1" style="margin-left:auto" aria-label="Fermer">✕</button></div>
     <div class="lbl">MON COMPTE</div>
-    <div style="display:flex;flex-direction:column;gap:6px">${r.map(([n,role]) => `<button class="opt" data-me="${esc(n)}" aria-pressed="${prefs.me===n}"><img src="${photo(n)}" alt=""><span><b>${esc(n)}</b><br><span class="sub">${esc(role)}</span></span></button>`).join('')}</div>
-    <div class="sub">La connexion Discord remplacera ce choix dans la version hébergée.</div>
+    <div class="opt" style="cursor:default"><img src="${photo(prefs.me)}" alt=""><span><b>${esc(prefs.me || '—')}</b><br><span class="sub">${esc((ROSTER[team].find(x => x[0] === prefs.me) || [, ''])[1])}${isCoach() ? ' · accès coach' : ''}</span></span></div>
     ${prefs.me && ROSTER[team].some(x => x[0] === prefs.me) && !COACHES[team].includes(prefs.me) ? `<a class="btn" href="#joueur-${esc(prefs.me)}" data-close="1" style="text-decoration:none;text-align:center">Voir ma fiche</a>` : ''}
-    ${canNyffin() ? `<div class="lbl">ESPACE</div>
+    ${AUTH && AUTH.teams.length > 1 ? `<div class="lbl">ESPACE</div>
     <div class="grid2"><button class="opt" data-team="mystic" aria-pressed="${team==='mystic'}"><img src="img/logo-mystic.jpg" alt=""><b>Mystic</b></button><button class="opt" data-team="nyffin" aria-pressed="${team==='nyffin'}"><img src="img/logo-nyffin.png" alt="" style="background:#3D8BFF;border-radius:8px;padding:3px"><b>NYFFIN</b></button></div>` : ''}
     ${isCoach() ? `<div class="lbl">COACHING</div><button class="switch" id="coachSw" aria-pressed="${prefs.coach}"><span><b>Mode coach</b><br><span class="sub">Meilleure compo, plan de pick &amp; ban modifiable</span></span><i></i></button>` : ''}
     <div class="lbl">DONNÉES</div>
@@ -1079,7 +1081,7 @@ function updateMe() {
 document.getElementById('menuBtn').onclick = () => openMenu(true);
 sheet.addEventListener('click', e => {
   const t = e.target.closest('[data-close],[data-me],[data-team],#coachSw,#refreshM,#logout'); if (!t) return;
-  if (t.id === 'logout') { code = ''; try { localStorage.removeItem('evanalyse-code'); } catch {} data = {players:[], games:[], stats:[], axes:[]}; openMenu(false); setStatus('Déconnecté', false); render(); return; }
+  if (t.id === 'logout') { code = ''; AUTH = null; try { localStorage.removeItem('evanalyse-code'); } catch {} data = {players:[], games:[], stats:[], axes:[]}; openMenu(false); setStatus('Déconnecté', false); render(); return; }
   if (t.dataset.me) { prefs.me = t.dataset.me; compare = []; savePrefs(); updateMe(); render(); panel.innerHTML = vMenu(); return; }
   if (t.dataset.team) { compare = []; setTeam(t.dataset.team); panel.innerHTML = vMenu(); return; }
   if (t.id === 'coachSw') { prefs.coach = !prefs.coach; savePrefs(); render(); panel.innerHTML = vMenu(); return; }
@@ -1096,7 +1098,7 @@ function render() {
   view.innerHTML = h.startsWith('joueur-') ? vJoueur(h.slice(7)) : ({matchs:vMatchs, maps:vMaps, pickban:vPickban}[h] || vJoueurs)();
 }
 function setTeam(t) {
-  if (t === 'nyffin' && !canNyffin()) t = 'mystic';
+  if (AUTH && !AUTH.teams.includes(t)) t = AUTH.home || AUTH.teams[0];
   team = t; document.documentElement.dataset.team = t;
   const src = t === 'mystic' ? 'img/logo-mystic.jpg' : 'img/logo-nyffin.png';
   document.getElementById('logo').src = src; document.getElementById('wm').src = src; updateMe();
@@ -1147,7 +1149,7 @@ view.addEventListener('change', e => {
 });
 view.addEventListener('submit', e => {
   if (e.target.id !== 'login') return; e.preventDefault();
-  code = document.getElementById('codeIn').value.trim(); try { localStorage.setItem('evanalyse-code', code); } catch {}
+  code = document.getElementById('codeIn').value.trim().toUpperCase(); try { localStorage.setItem('evanalyse-code', code); } catch {}
   loadNotion();
 });
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });

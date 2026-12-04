@@ -53,6 +53,19 @@ s=r(s,"window.addEventListener('hashchange',","""view.addEventListener('submit',
   loadNotion();
 });
 window.addEventListener('hashchange',""")
+# --- Comptes individuels (codes MYSTIC-xxxx / NYFFIN-xxxx) ---
+s=r(s,"const isCoach = () => COACHES[team].includes(prefs.me);\nconst canNyffin = () => ROSTER.nyffin.some(x => x[0] === prefs.me);",
+"let AUTH = null;\nconst isCoach = () => !!(AUTH && AUTH.coach.includes(team));\nconst canNyffin = () => !!(AUTH && AUTH.teams.includes('nyffin'));")
+s=r(s,"  if (t === 'nyffin' && !canNyffin()) t = 'mystic';","  if (AUTH && !AUTH.teams.includes(t)) t = AUTH.home || AUTH.teams[0];")
+_a=s.index('    <div class="lbl">MON COMPTE</div>'); _b=s.index("    ${prefs.me && ROSTER[team].some(x => x[0] === prefs.me)")
+s=s[:_a]+"    <div class=\"lbl\">MON COMPTE</div>\n    <div class=\"opt\" style=\"cursor:default\"><img src=\"${photo(prefs.me)}\" alt=\"\"><span><b>${esc(prefs.me || '—')}</b><br><span class=\"sub\">${esc((ROSTER[team].find(x => x[0] === prefs.me) || [, ''])[1])}${isCoach() ? ' · accès coach' : ''}</span></span></div>\n"+s[_b:]
+s=r(s,"    ${canNyffin() ? `<div class=\"lbl\">ESPACE</div>","    ${AUTH && AUTH.teams.length > 1 ? `<div class=\"lbl\">ESPACE</div>")
+s=r(s,"    data = d; live = d.source === 'notion';","    data = d; live = d.source === 'notion';\n    AUTH = d.auth || null;\n    if (AUTH) { prefs.me = AUTH.me; if (!isCoach()) prefs.coach = false; savePrefs(); if (!AUTH.teams.includes(team)) { setTeam(AUTH.home || AUTH.teams[0]); } else updateMe(); }")
+s=r(s,"if (t.id === 'logout') { code = '';","if (t.id === 'logout') { code = ''; AUTH = null;")
+s=r(s,"Entre le code d'accès qu'on t'a transmis.","Entre ton code personnel (MYSTIC-xxxx ou NYFFIN-xxxx).")
+s=r(s,'<input id="codeIn" class="inp" autocomplete="off" style="padding:12px;font-size:16px">','<input id="codeIn" class="inp" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MYSTIC-XXXX" style="padding:12px;font-size:16px;text-transform:uppercase;letter-spacing:.06em">')
+s=r(s,"code = document.getElementById('codeIn').value.trim();","code = document.getElementById('codeIn').value.trim().toUpperCase();")
+
 assert 'claude.use' not in s, [m.start() for m in re.finditer('claude.use', s)]
 open('evvercel/index.html','w',encoding='utf-8').write(s)
 print('built', len(s))
