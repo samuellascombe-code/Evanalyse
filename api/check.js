@@ -12,7 +12,9 @@ module.exports = async (req, res) => {
   const out = { token: true, bot: me.name || me.message, workspace: me.bot && me.bot.workspace_name, bases: {} };
   await Promise.all(Object.entries(DS).map(async ([k, id]) => {
     const r = await fetch(`https://api.notion.com/v1/data_sources/${id}/query`, { method: 'POST', headers: H, body: JSON.stringify({ page_size: 1 }) });
-    out.bases[k] = r.status;
+    out.bases[k] = r.ok ? r.status : r.status + ' ' + ((await r.json().catch(() => ({}))).message || '');
   }));
+  const sr = await fetch('https://api.notion.com/v1/search', { method: 'POST', headers: H, body: JSON.stringify({ page_size: 10 }) }).then(r => r.json()).catch(() => ({}));
+  out.visible = (sr.results || []).map(x => x.object + ' ' + x.id + ' ' + ((x.title || [])[0] || {}).plain_text);
   res.end(JSON.stringify(out));
 };
