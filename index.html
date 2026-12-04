@@ -576,6 +576,12 @@ function vLogin() {
 function setStatus(t, ok) { document.getElementById('statusTxt').textContent = t; document.getElementById('status').classList.toggle('live', ok); }
 
 /* ---------- Calculs ---------- */
+/* Échelle FIXE « niveau élite » : 100 = référence haute de la scène, pas le meilleur de l'équipe.
+   Les valeurs sont volontairement hautes pour laisser de la marge de progression. */
+const REF = {kpm:14, dBest:3, dWorst:12, apm:5, score:1000, kda:3};
+const clamp01 = v => Math.max(0, Math.min(1, v));
+const radarOf = p => [p.kpm/REF.kpm, (REF.dWorst - p.dpm)/(REF.dWorst - REF.dBest), p.apm/REF.apm, p.avg/REF.score, p.kda/REF.kda, p.wr].map(v => Math.round(clamp01(v) * 100));
+const impactOf = (wr, avg, kda) => Math.round(50*clamp01(wr) + 25*clamp01(avg/REF.score) + 25*clamp01(kda/REF.kda));
 function compute() {
   const gm = {}; TG().forEach(g => gm[g.id] = g);
   const P = {};
@@ -589,18 +595,16 @@ function compute() {
     m.n++; if (g.win) m.w++; m.k += s.k; m.d += s.d; m.a += s.a || 0; if (s.score != null) { m.sc += s.score; m.ns++; }
   });
   const list = Object.values(P).map(p => ({...p, avg:p.ns ? p.sc/p.ns : 0, kd:p.d ? p.k/p.d : p.k, kda:(p.k + p.a)/(p.d || 1), wr:p.n ? p.w/p.n : 0, kpm:p.k/p.n, dpm:p.d/p.n, apm:p.na ? p.a/p.na : 0}));
-  const mx = f => Math.max(...list.map(f), 0.0001);
-  const mnD = Math.min(...list.map(p => p.dpm || 99));
   list.forEach(p => {
-    p.radar = [p.kpm/mx(x=>x.kpm), mnD/(p.dpm||mnD), p.apm/mx(x=>x.apm), p.avg/mx(x=>x.avg), p.kda/mx(x=>x.kda), p.wr/mx(x=>x.wr)].map(v => Math.round(Math.min(1, v) * 100));
-    p.impact = Math.round(50*p.wr/mx(x=>x.wr) + 25*p.avg/mx(x=>x.avg) + 25*p.kda/mx(x=>x.kda));
+    p.radar = radarOf(p);
+    p.impact = impactOf(p.wr, p.avg, p.kda);
   });
   list.sort((a,b) => b.impact - a.impact);
   const maps = {};
   TG().forEach(g => { const m = maps[g.map] || (maps[g.map] = {n:0, w:0}); m.n++; if (g.win) m.w++; });
   return {players:list, maps, gm};
 }
-const tier = v => v >= 75 ? 't1' : v >= 60 ? 't2' : 't3';
+const tier = v => v >= 60 ? 't1' : v >= 50 ? 't2' : 't3';
 const pct = (a,b) => b ? Math.round(100*a/b) + ' %' : '—';
 const f2 = v => (Math.round(v*100)/100).toFixed(2);
 const AX = ['Kills', 'Survie', 'Assists', 'Score', 'KDA', 'Winrate'];
@@ -622,7 +626,8 @@ function radarSVG(series) {
   const ring = f => `<polygon points="${poly(AX.map(()=>f))}" fill="${f===100?'var(--card2)':'none'}" stroke="var(--line)"/>`;
   const spokes = AX.map((_,i) => { const [x,y] = pt(i,100); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="var(--line)"/>`; }).join('');
   const shapes = series.map(s => `<polygon points="${poly(s.v)}" fill="${s.c}" fill-opacity="${series.length > 3 ? '.08' : '.18'}" stroke="${s.c}" stroke-width="2" stroke-linejoin="round" ${s.dash?'stroke-dasharray="4 4" fill-opacity="0"':''}/>`).join('');
-  const labels = AX.map((t,i) => { const [x,y] = pt(i,123); return `<span style="left:${(x/320*100).toFixed(1)}%;top:${(y/305*100).toFixed(1)}%">${t}</span>`; }).join('');
+  const main = series.filter(s => !s.dash);
+  const labels = AX.map((t,i) => { const [x,y] = pt(i,123); return `<span style="left:${(x/320*100).toFixed(1)}%;top:${(y/305*100).toFixed(1)}%">${t}${main.length === 1 ? ` <b class="num" style="color:${main[0].c}">${main[0].v[i]}</b>` : ''}</span>`; }).join('');
   return `<div class="radar"><svg viewBox="0 0 320 305" role="img" aria-label="Radar de compétences">${ring(100)}${ring(75)}${ring(50)}${ring(25)}${spokes}${shapes}</svg>${labels}</div>`;
 }
 
@@ -662,13 +667,13 @@ function vJoueurs() {
       <div class="mono" style="font-size:30px;font-weight:700;color:var(--acc)">${top.impact}</div>
     </div></div>
     <div class="list" style="display:flex;flex-direction:column;gap:8px">${rows}</div>
-    <div class="sub">Impact = 50 % winrate, 25 % score moyen, 25 % KDA ((kills + assists) / morts), comparés au meilleur de l'équipe. La pondération par l'Elo viendra quand on aura plusieurs adversaires.</div>
+    <div class="sub">Impact = 50 % winrate, 25 % score moyen, 25 % KDA ((kills + assists) / morts), sur une échelle fixe « niveau élite » (score 1000, KDA 3) : 100 n'est pas le meilleur de l'équipe, c'est la référence à aller chercher.</div>
     ${vMapStrip()}
     <h2>${claw()}Comparer</h2>
     <div class="pills">${pills}</div>
     <div class="duo"><div class="card">${radarSVG(sel.map(p => ({v:p.radar, c:colorOf(p.name)})))}</div>
     <div class="card"><table><tr><th>Sur 100</th>${sel.map(p => `<th style="color:${colorOf(p.name)}">${esc(p.name)}</th>`).join('')}</tr>${table}</table>
-    <div class="sub" style="margin-top:8px">100 = le meilleur de l'équipe sur cet axe. Survie = le moins de morts par game.</div></div></div>`;
+    <div class="sub" style="margin-top:8px">Échelle fixe « niveau élite » : 100 = ${REF.kpm} kills, ${REF.dBest} morts, ${REF.apm} assists, score ${REF.score}, KDA ${REF.kda} par game, 100 % de winrate.</div></div></div>`;
 }
 function vJoueur(name) {
   const {players} = compute();
@@ -862,18 +867,20 @@ function vMatchs() {
     </div>`; }).join('');
 }
 /* Maps : forces / faiblesses + compo conseillée par map (fiable quand chacun des 4 a 5 games sur la map) */
-const MIN_MAP_GAMES = 5;
+const MIN_MAP_GAMES = 5, MAP_PRIOR = 2;
 let openMap = '';
 function combos(a, k) { const r = []; const go = (i, cur) => { if (cur.length === k) return r.push(cur); for (let j = i; j < a.length; j++) go(j+1, [...cur, a[j]]); }; go(0, []); return r; }
 function mapAnalysis() {
   const {players, gm, maps} = compute();
-  const imp = {}; players.forEach(p => imp[p.name] = p.impact);
   const lineup = {}; data.stats.forEach(s => { if (gm[s.game]) (lineup[s.game] = lineup[s.game] || []).push(s.player); });
   const out = {};
   MAPS.forEach(m => {
     const ps = players.filter(p => p.maps[m]).map(p => { const v = p.maps[m]; return {name:p.name, n:v.n, w:v.w, avg:v.ns ? v.sc/v.ns : 0, kda:(v.k + (v.a || 0))/(v.d || 1)}; });
-    const mxA = Math.max(...ps.map(x => x.avg), .0001), mxK = Math.max(...ps.map(x => x.kda), .0001);
-    ps.forEach(x => { const raw = 50*x.w/x.n + 25*x.avg/mxA + 25*x.kda/mxK; const c = Math.min(1, x.n/MIN_MAP_GAMES); x.score = Math.round(c*raw + (1-c)*(imp[x.name] ?? 50)); });
+    /* Note par map indépendante de l'impact global : même formule, calculée sur les seules games de la map,
+       puis lissée vers la moyenne de l'équipe SUR CETTE MAP (poids MAP_PRIOR games) quand il y a peu de games. */
+    ps.forEach(x => x.raw = impactOf(x.w/x.n, x.avg, x.kda));
+    const tot = ps.reduce((a,x) => a + x.n, 0), prior = tot ? ps.reduce((a,x) => a + x.raw*x.n, 0)/tot : 50;
+    ps.forEach(x => x.score = Math.round((x.n*x.raw + MAP_PRIOR*prior)/(x.n + MAP_PRIOR)));
     ps.sort((a,b) => b.score - a.score);
     /* compo : les 4 meilleurs scores sur la map ; s'il en manque, on complète avec les meilleurs impacts globaux */
     let best = ps.slice(0, 4);
