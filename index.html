@@ -253,8 +253,11 @@ const BAN_STEP = [0,1,4,5];
 /* Games de l'espace affiché : celles reliées à un match de cet espace (sans match relié = Mystic, comme avant) */
 /* Saison : stats joueurs à partir du 01/12/2026 (nouveau split). Pick & ban : depuis le nerf du pompe (M12) le 23/07/2026 */
 const STATS_FROM_BY = {mystic:'2026-12-01', nyffin:'2026-07-23'}, DRAFT_FROM = '2026-07-23';
-/* NYFFIN : roster actuel depuis le 23/07, rien d'avant n'est pris en compte */
-const teamFrom = () => team === 'nyffin' ? DRAFT_FROM : '';
+/* Rien avant la nouvelle meta (23/07) ; option : depuis le reset des stats du 01/12 */
+const SEASON_FROM = '2026-12-01';
+let duelFrom = 'meta';
+const teamFrom = () => duelFrom === 'season' ? SEASON_FROM : DRAFT_FROM;
+const periodSeg = () => `<span class="seg" role="group" aria-label="Période">${[['meta','Depuis le ' + frDate(DRAFT_FROM)],['season','Depuis le ' + frDate(SEASON_FROM)]].map(([k, l]) => `<button class="btn" data-duel="${k}" aria-pressed="${duelFrom === k}">${l}</button>`).join('')}</span>`;
 const statsFrom = () => STATS_FROM_BY[team];
 const frDate = d => d.split('-').reverse().join('/');
 const TG = () => data.games.filter(g => (g.space || 'Mystic') === SPACE[team] && (!g.date || g.date >= statsFrom()));
@@ -289,9 +292,8 @@ function tendances(ids) {
   return out;
 }
 /* Winrate par map d'une équipe, tous matchs de la base Matchs (officiels, scrims, entraînements) */
-let duelFrom = 'all';
 function teamMapWR(ids) {
-  const me = TEAM_ID[team], out = {}, from = (team === 'nyffin' || duelFrom === 'meta') ? DRAFT_FROM : '';
+  const me = TEAM_ID[team], out = {}, from = teamFrom();
   let n = 0;
   if (!ids.length) return {maps:out, n};
   (data.matchs || []).forEach(m => {
@@ -331,8 +333,8 @@ function vDuel() {
   const US_N = team === 'nyffin' ? 'NYFFIN' : 'Mystic';
   return `<h2>${claw()}Nos maps face aux leurs</h2>
     <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
-      <span class="sub" style="flex:1;min-width:220px">Winrate par map de chaque équipe, tous matchs enregistrés confondus (officiels, scrims, entraînements, contre n'importe qui). Bilan basé sur ${us.n} match${us.n > 1 ? 's' : ''} pour ${US_N} et ${th.n} pour ${esc(OPPN)}. Écart calculé dès ${MIN} maps de chaque côté.</span>
-      ${team === 'nyffin' ? `<span class="sub">Depuis le ${frDate(DRAFT_FROM)} (roster actuel)</span>` : `<span class="seg" role="group" aria-label="Période">${[['all','Tout'],['meta','Depuis le ' + frDate(DRAFT_FROM)]].map(([k, l]) => `<button class="btn" data-duel="${k}" aria-pressed="${duelFrom === k}">${l}</button>`).join('')}</span>`}
+      <span class="sub" style="flex:1;min-width:220px">Winrate par map de chaque équipe, tous matchs enregistrés depuis le ${frDate(teamFrom())} (officiels, scrims, entraînements, contre n'importe qui). Bilan basé sur ${us.n} match${us.n > 1 ? 's' : ''} pour ${US_N} et ${th.n} pour ${esc(OPPN)}. Écart calculé dès ${MIN} maps de chaque côté.</span>
+      ${periodSeg()}
     </div>
     <div class="card duel">
       <div class="drow dhead"><span class="mono">${esc(US_N).toUpperCase()}</span><span class="mono" style="text-align:center">MAP</span><span class="mono" style="text-align:right">${esc(OPPN).toUpperCase()}</span><span class="mono dv">LECTURE</span></div>
@@ -379,7 +381,7 @@ function vH2H() {
   if (!OPPN) return '';
   const h = h2h(teamIds(OPPN));
   const head = `<h2>${claw()}Nos confrontations avec ${esc(OPPN)}</h2>`;
-  if (!h.ms.length) return head + `<div class="card sub">Aucun match contre ${esc(OPPN)} dans la base Matchs${teamFrom() ? ' depuis le ' + frDate(teamFrom()) : ''} (officiel, scrim ou entraînement).</div>`;
+  if (!h.ms.length) return head + `<div class="card sub">Aucun match contre ${esc(OPPN)} dans la base Matchs depuis le ${frDate(teamFrom())} (officiel, scrim ou entraînement).</div>`;
   const wr = (w, l) => w + l ? Math.round(100 * w / (w + l)) : 0;
   const col = v => v >= 60 ? 'var(--acc)' : v < 45 ? '#FF6B6B' : 'var(--ink)';
   const g = wr(h.w, h.l);
@@ -387,7 +389,7 @@ function vH2H() {
   const tyCol = t => t === 'Officiel' ? 't1' : 't3';
   const list = h2hAll ? h.ms : h.ms.slice(0, 6);
   return head + `
-    <div class="sub">Tous les matchs de la base Matchs contre eux${teamFrom() ? ' depuis le ' + frDate(teamFrom()) + ' (roster actuel)' : ''}, officiels et entraînements compris. Résultat d'une map : game reliée au match si elle existe, sinon colonnes « Maps win ».</div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sub" style="flex:1;min-width:220px">Tous les matchs de la base Matchs contre eux depuis le ${frDate(teamFrom())}, officiels et entraînements compris. Résultat d'une map : game reliée au match si elle existe, sinon colonnes « Maps win ».</span>${periodSeg()}</div>
     <div class="h2h">
       <div class="card h2h-sum">
         <div><span class="mono sub" style="font-size:10px">MAPS</span><b class="num" style="color:${col(g)}">${h.w} - ${h.l}</b><span class="sub">${g} % de victoires</span></div>
