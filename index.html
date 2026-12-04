@@ -578,7 +578,7 @@ function setStatus(t, ok) { document.getElementById('statusTxt').textContent = t
 /* ---------- Calculs ---------- */
 /* Échelle FIXE « niveau élite » : 100 = référence haute de la scène, pas le meilleur de l'équipe.
    Les valeurs sont volontairement hautes pour laisser de la marge de progression. */
-const REF = {kpm:15, dBest:3, dWorst:12, apm:7, score:1000, kda:3};
+const REF = {kpm:15, dBest:3, dWorst:12, apm:5, score:1000, kda:3};
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const radarOf = p => [p.kpm/REF.kpm, (REF.dWorst - p.dpm)/(REF.dWorst - REF.dBest), p.apm/REF.apm, p.avg/REF.score, p.kda/REF.kda, p.wr].map(v => Math.round(clamp01(v) * 100));
 /* Impact = 40 % winrate + 20 % score + 20 % KDA + 20 % assists, chaque game pondérée par le niveau de l'adversaire */
