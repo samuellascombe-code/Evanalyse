@@ -867,7 +867,7 @@ function vMatchs() {
     </div>`; }).join('');
 }
 /* Maps : forces / faiblesses + compo conseillée par map (fiable quand chacun des 4 a 5 games sur la map) */
-const MIN_MAP_GAMES = 5, MAP_PRIOR = 2;
+const MIN_MAP_GAMES = 5;
 let openMap = '';
 function combos(a, k) { const r = []; const go = (i, cur) => { if (cur.length === k) return r.push(cur); for (let j = i; j < a.length; j++) go(j+1, [...cur, a[j]]); }; go(0, []); return r; }
 function mapAnalysis() {
@@ -876,11 +876,9 @@ function mapAnalysis() {
   const out = {};
   MAPS.forEach(m => {
     const ps = players.filter(p => p.maps[m]).map(p => { const v = p.maps[m]; return {name:p.name, n:v.n, w:v.w, avg:v.ns ? v.sc/v.ns : 0, kda:(v.k + (v.a || 0))/(v.d || 1)}; });
-    /* Note par map indépendante de l'impact global : même formule, calculée sur les seules games de la map,
-       puis lissée vers la moyenne de l'équipe SUR CETTE MAP (poids MAP_PRIOR games) quand il y a peu de games. */
-    ps.forEach(x => x.raw = impactOf(x.w/x.n, x.avg, x.kda));
-    const tot = ps.reduce((a,x) => a + x.n, 0), prior = tot ? ps.reduce((a,x) => a + x.raw*x.n, 0)/tot : 50;
-    ps.forEach(x => x.score = Math.round((x.n*x.raw + MAP_PRIOR*prior)/(x.n + MAP_PRIOR)));
+    /* Note par map : même formule que l'impact, calculée uniquement sur les games de la map (aucun lissage).
+       Peu de games = note peu fiable, signalée par le point « · » et la bordure pointillée. */
+    ps.forEach(x => x.score = impactOf(x.w/x.n, x.avg, x.kda));
     ps.sort((a,b) => b.score - a.score);
     /* compo : les 4 meilleurs scores sur la map ; s'il en manque, on complète avec les meilleurs impacts globaux */
     let best = ps.slice(0, 4);
