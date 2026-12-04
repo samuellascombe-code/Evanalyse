@@ -63,7 +63,7 @@ async function fromNotion(token, auth) {
     opt(DS.matchs), opt(DS.teams), opt(DS.playersNfn), opt(DS.statsNfn), opt(DS.axesNfn), opt(DS.plans)]);
   const P = [...P1, ...P2], S = [...S1, ...S2];
   const dt = p => p && p.date ? p.date.start : null;
-  const teams = {}; T.forEach(t => teams[nid(t.id)] = txt(t.properties['Name']));
+  const teams = {}, levels = {}; T.forEach(t => { teams[nid(t.id)] = txt(t.properties['Name']); const dv = ((t.properties['Division'] || {}).multi_select || []).map(o => o.name); if (dv.length) levels[nid(t.id)] = dv; });
   const matchs = M.map(m => { const p = m.properties, c = sel(p['Commence']); return { id: nid(m.id), title: txt(p['Equipe affrontée']), space: sel(p['Espace']), date: p['Date'] && p['Date'].date ? p['Date'].date.start : null, a: rel(p['Équipe A']), b: rel(p['Équipe B']), start: c === 'Équipe A' ? 'A' : c === 'Équipe B' ? 'B' : null, seq: STEPS.map(k => sel(p[k])), vod: (p['URL'] && p['URL'].url) || '', wl: wlOf(p['W - L']), winA: ms(p['Maps win A']), winB: ms(p['Maps win B']), type: sel(p['Type']) || '', comp: sel(p['Compétition']) || '', event: sel(p['Événement']) || '' }; });
   const mById = {}; matchs.forEach(m => mById[m.id] = m);
   const pname = {}; P.forEach(p => pname[nid(p.id)] = txt(p.properties['Pseudo']));
@@ -88,7 +88,7 @@ async function fromNotion(token, auth) {
   const plansF = plans.filter(pl => { const t = pl.space === 'NYFFIN' ? 'nyffin' : 'mystic'; return ok(t) && (coach(t) || pl.pub); });
   const pidF = { mystic: ok('mystic') ? pid.mystic : {}, nyffin: ok('nyffin') ? pid.nyffin : {} };
   const playersF = players.filter(p => (ok('mystic') && P1n.has(p.name)) || (ok('nyffin') && P2n.has(p.name)));
-  return { source: 'notion', auth, players: playersF, games: gamesF, stats: statsF, axes: axesF, matchs, teams, plans: plansF, pid: pidF };
+  return { source: 'notion', auth, players: playersF, games: gamesF, stats: statsF, axes: axesF, matchs, teams, levels, plans: plansF, pid: pidF };
 }
 
 module.exports = async (req, res) => {

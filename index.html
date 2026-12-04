@@ -578,26 +578,45 @@ function setStatus(t, ok) { document.getElementById('statusTxt').textContent = t
 /* ---------- Calculs ---------- */
 /* Échelle FIXE « niveau élite » : 100 = référence haute de la scène, pas le meilleur de l'équipe.
    Les valeurs sont volontairement hautes pour laisser de la marge de progression. */
-const REF = {kpm:15, dBest:3, dWorst:12, apm:5, score:1000, kda:3};
+const REF = {kpm:15, dBest:3, dWorst:12, apm:7, score:1000, kda:3};
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const radarOf = p => [p.kpm/REF.kpm, (REF.dWorst - p.dpm)/(REF.dWorst - REF.dBest), p.apm/REF.apm, p.avg/REF.score, p.kda/REF.kda, p.wr].map(v => Math.round(clamp01(v) * 100));
-const impactOf = (wr, avg, kda) => Math.round(50*clamp01(wr) + 25*clamp01(avg/REF.score) + 25*clamp01(kda/REF.kda));
+/* Impact = 40 % winrate + 20 % score + 20 % KDA + 20 % assists, chaque game pondérée par le niveau de l'adversaire */
+const impactOf = (wr, avg, kda, apm) => Math.round(40*clamp01(wr) + 20*clamp01(avg/REF.score) + 20*clamp01(kda/REF.kda) + 20*clamp01(apm/REF.apm));
+/* Niveau de l'adversaire (champ Division des fiches Adversaires, on prend son meilleur niveau) :
+   coefficient appliqué à la victoire, au score, aux kills et assists de la game */
+const LEVELS = [['Div 5+', .6, ['Div5+']], ['Div 4', .7, ['Div4']], ['Div 3', .8, ['Div3']], ['Div 2', .9, ['Div2']], ['Div 1', 1, ['Div1']], ['TR', 1.1, ['Niveau TR']], ['Challenger', 1.2, ['ECL', 'Alpha', 'Beta']], ['Pro', 1.3, ['EPL', 'Summit']]];
+const LVL = {}; LEVELS.forEach(([, c, tags]) => tags.forEach(t => LVL[t] = c));
+function oppCoef(g, mById) {
+  const m = mById[g.matchId]; if (!m) return 1;
+  const ours = Object.values(TEAM_ID);
+  const opp = [...(m.a || []), ...(m.b || [])].find(id => !ours.includes(id));
+  const cs = ((data.levels || {})[opp] || []).map(t => LVL[t]).filter(c => c != null);
+  return cs.length ? Math.max(...cs) : 1;
+}
 function compute() {
   const gm = {}; TG().forEach(g => gm[g.id] = g);
+  const mById = {}; (data.matchs || []).forEach(m => mById[m.id] = m);
   const P = {};
+  /* acc : valeurs brutes (affichage, radar) + valeurs pondérées par le niveau adverse (suffixe c, pour l'impact) */
+  const acc = (o, s, g, c) => {
+    o.n++; o.cn += c; if (g.win) { o.w++; o.wc += c; } o.k += s.k; o.d += s.d; o.kac += (s.k + (s.a || 0))*c;
+    if (s.score != null) { o.sc += s.score; o.scc += s.score*c; o.ns++; o.nsc += c; }
+    if (s.a != null) { o.a += s.a; o.ac += s.a*c; o.na++; o.nac += c; }
+  };
+  const blank = () => ({n:0, cn:0, w:0, wc:0, k:0, d:0, a:0, ac:0, kac:0, sc:0, scc:0, ns:0, nsc:0, na:0, nac:0});
   data.stats.forEach(s => {
     const g = gm[s.game]; if (!g) return;
-    const p = P[s.player] || (P[s.player] = {name:s.player, n:0, w:0, k:0, d:0, a:0, sc:0, ns:0, na:0, maps:{}});
-    p.n++; if (g.win) p.w++; p.k += s.k; p.d += s.d;
-    if (s.score != null) { p.sc += s.score; p.ns++; }
-    if (s.a != null) { p.a += s.a; p.na++; }
-    const m = p.maps[g.map] || (p.maps[g.map] = {n:0, w:0, sc:0, ns:0, k:0, d:0, a:0});
-    m.n++; if (g.win) m.w++; m.k += s.k; m.d += s.d; m.a += s.a || 0; if (s.score != null) { m.sc += s.score; m.ns++; }
+    const c = oppCoef(g, mById);
+    const p = P[s.player] || (P[s.player] = {name:s.player, ...blank(), maps:{}});
+    acc(p, s, g, c);
+    acc(p.maps[g.map] || (p.maps[g.map] = blank()), s, g, c);
   });
-  const list = Object.values(P).map(p => ({...p, avg:p.ns ? p.sc/p.ns : 0, kd:p.d ? p.k/p.d : p.k, kda:(p.k + p.a)/(p.d || 1), wr:p.n ? p.w/p.n : 0, kpm:p.k/p.n, dpm:p.d/p.n, apm:p.na ? p.a/p.na : 0}));
+  const adj = o => ({wr:o.wc/(o.n || 1), avg:o.nsc ? o.scc/o.ns : 0, kda:o.kac/(o.d || 1), apm:o.nac ? o.ac/o.na : 0});
+  const list = Object.values(P).map(p => ({...p, avg:p.ns ? p.sc/p.ns : 0, kd:p.d ? p.k/p.d : p.k, kda:(p.k + p.a)/(p.d || 1), wr:p.n ? p.w/p.n : 0, kpm:p.k/p.n, dpm:p.d/p.n, apm:p.na ? p.a/p.na : 0, adj:adj(p)}));
   list.forEach(p => {
     p.radar = radarOf(p);
-    p.impact = impactOf(p.wr, p.avg, p.kda);
+    p.impact = impactOf(p.adj.wr, p.adj.avg, p.adj.kda, p.adj.apm);
   });
   list.sort((a,b) => b.impact - a.impact);
   const maps = {};
@@ -667,7 +686,7 @@ function vJoueurs() {
       <div class="mono" style="font-size:30px;font-weight:700;color:var(--acc)">${top.impact}</div>
     </div></div>
     <div class="list" style="display:flex;flex-direction:column;gap:8px">${rows}</div>
-    <div class="sub">Impact = 50 % winrate, 25 % score moyen, 25 % KDA ((kills + assists) / morts), sur une échelle fixe « niveau élite » (score 1000, KDA 3) : 100 n'est pas le meilleur de l'équipe, c'est la référence à aller chercher.</div>
+    <div class="sub">Impact = 40 % winrate, 20 % score moyen, 20 % KDA ((kills + assists) / morts), 20 % assists, sur une échelle fixe « niveau élite » (score ${REF.score}, KDA ${REF.kda}, ${REF.apm} assists). Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
     ${vMapStrip()}
     <h2>${claw()}Comparer</h2>
     <div class="pills">${pills}</div>
@@ -875,10 +894,10 @@ function mapAnalysis() {
   const lineup = {}; data.stats.forEach(s => { if (gm[s.game]) (lineup[s.game] = lineup[s.game] || []).push(s.player); });
   const out = {};
   MAPS.forEach(m => {
-    const ps = players.filter(p => p.maps[m]).map(p => { const v = p.maps[m]; return {name:p.name, n:v.n, w:v.w, avg:v.ns ? v.sc/v.ns : 0, kda:(v.k + (v.a || 0))/(v.d || 1)}; });
+    const ps = players.filter(p => p.maps[m]).map(p => { const v = p.maps[m]; return {name:p.name, n:v.n, w:v.w, avg:v.ns ? v.sc/v.ns : 0, kda:(v.k + (v.a || 0))/(v.d || 1), adj:{wr:v.wc/v.n, avg:v.ns ? v.scc/v.ns : 0, kda:v.kac/(v.d || 1), apm:v.na ? v.ac/v.na : 0}}; });
     /* Note par map : même formule que l'impact, calculée uniquement sur les games de la map (aucun lissage).
        Peu de games = note peu fiable, signalée par le point « · » et la bordure pointillée. */
-    ps.forEach(x => x.score = impactOf(x.w/x.n, x.avg, x.kda));
+    ps.forEach(x => x.score = impactOf(x.adj.wr, x.adj.avg, x.adj.kda, x.adj.apm));
     ps.sort((a,b) => b.score - a.score);
     /* compo : les 4 meilleurs scores sur la map ; s'il en manque, on complète avec les meilleurs impacts globaux */
     let best = ps.slice(0, 4);
