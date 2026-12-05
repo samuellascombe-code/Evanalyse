@@ -32,3 +32,4 @@ Lis d'abord `tools/REPRISE.md` : contexte, liens, IDs Notion, calculs, méthode 
   - `vod-extract.js` : à coller dans un onglet YouTube du navigateur intégré ;
   - `import-helper.js` : à coller dans un onglet de l'app ;
   - `journal-mystic.txt` et `journal-nyffin.txt` : journaux par équipe.
+- `extension/` : l'extension Chrome qui extrait les VOD toute seule (voir la section dédiée de `tools/REPRISE.md`).

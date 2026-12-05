@@ -117,3 +117,18 @@ Import en cours, de la VOD la plus récente à la plus ancienne. Détail dans `t
 - Refaire le pick & ban : attendre les précisions de Zer0.
 - Onglet prépa physique : idée à garder.
 - Exploiter les données d'avant la nouvelle saison pour le pick & ban et les maps fortes / faibles de l'équipe.
+
+## Extension Chrome « Extracteur EvAnalyse » (déc. 2026)
+
+Remplace le copier-coller de `vod-extract.js`. Elle ne coûte ni token ni argent : tout tourne dans le Chrome de Zer0.
+
+- Code : `extension/`. Spec : `docs/superpowers/specs/2026-12-05-extracteur-vod-design.md`. Plan : `docs/superpowers/plans/2026-12-05-extracteur-vod.md`. Tests : `npm test` (47 au vert).
+- Installer : `chrome://extensions` → mode développeur → « Charger l'extension non empaquetée » → dossier `extension/`. Dans les options de l'extension, colle un code coach (c'est Zer0 qui l'a).
+- Utiliser : ouvre une VOD YouTube ou Twitch, clique le bouton « Extraire ». L'extension parcourt la vidéo, lit les écrans de fin (maps, scores, K/D/A, pseudos) et repère les écrans de pick & ban.
+  - Si tout est sûr et que le match existe déjà : import direct dans Notion, sans question.
+  - Sinon : écran de validation. Ce que tu y corriges est appris pour les fois suivantes.
+- API : outil `import-vod` dans `api/notion.js` (logique dans `api/_importvod.js`, anti-doublons à ± 30 s sur la même VOD). CORS limité à YouTube et Twitch.
+- Limites connues :
+  - le pick & ban est détecté et montré en image, mais les maps choisies se saisissent à la main en v1 ;
+  - les références pick & ban couvrent la Ligue Paname et la Challenger League ; LCT et Pro League s'apprennent à la première validation ;
+  - sur le stream de la Ligue Paname, la régie montre peu ou pas les écrans de fin : ces games restent à saisir.
