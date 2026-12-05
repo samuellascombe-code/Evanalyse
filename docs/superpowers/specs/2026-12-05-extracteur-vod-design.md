@@ -75,7 +75,7 @@ Le favori de navigateur est écarté parce que YouTube le bloque (Trusted Types)
   - le format (« BEST OF 3 ») et les deux tags d'équipe (ex. XAL | NDG) ;
   - les 2 bans de chaque équipe, rangés sous le tag de l'équipe, avec le nom de la map écrit (ex. XAL : Silva, Reef Point ; NDG : Cérès, Polaris) ;
   - les maps jouées, en grandes cartes de gauche à droite avec leur nom écrit (ex. Outlaw, Engine, Atlantis).
-  - Ce qui n'est pas affiché : l'ordre exact entre les bans, et quelle équipe a pické quelle map. L'outil les déduit de la règle du draft alterné (l'équipe qui commence fait les étapes 1, 3, 5, 7) une fois que Zer0 a indiqué l'équipe qui commence à la validation. Ces champs déduits sont marqués « déduit ».
+  - Ce qui n'est pas affiché : l'ordre exact entre les bans, et quelle équipe a pické quelle map. L'outil les déduit de la règle du draft alterné : l'équipe qui commence fait les étapes 1, 3, 5, 7. D'après Zer0, c'est toujours l'équipe affichée à gauche qui commence (ban puis pick). L'outil la prend donc comme équipe qui commence, sans rien demander, mais la valeur reste modifiable à la validation au cas où. Les champs déduits sont marqués « déduit ».
   - Les noms de maps sont écrits en clair : on les lit par OCR et on les rapproche de la liste des maps, ou on compare les cartes à des modèles.
 - **Faux positifs connus** (transition jaune « Challenger League », HUD en jeu, écran de fin qui reste affiché) : on les filtre en vérifiant que l'écran contient bien 2 rangées de 4 blocs joueur lisibles. Ceux qui restent sont décochables à la validation.
 
