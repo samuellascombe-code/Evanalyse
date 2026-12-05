@@ -38,6 +38,7 @@ Note de reprise pour continuer le travail dans une autre session Claude. À lire
   - les joueurs cochés « Masqué dans l'app » sont retirés ;
   - les games où joue un masqué sont retirées, sauf si le match a la case « Garder avec remplaçant » ;
   - les niveaux viennent de la colonne Division.
+- `api/_auth.js` : codes d'accès. Une personne coach dans les deux équipes (Zer0) a les deux espaces avec chacun de ses codes ; le switch Mystic / NYFFIN est dans le menu.
 - `api/notion.js` : écritures dans Notion. L'outil `import-game` crée une game et les lignes de stats ; il prend un paramètre `team: 'mystic' | 'nyffin'` et est réservé aux coachs.
 - `tools/` : scripts d'extraction et journaux (voir plus bas).
 
