@@ -585,7 +585,7 @@ const radarOf = p => [p.kpm/REF.kpm, (REF.dWorst - p.dpm)/(REF.dWorst - REF.dBes
 const impactOf = (wr, avg, kda, apm) => Math.round(40*clamp01(wr) + 20*clamp01(avg/REF.score) + 20*clamp01(kda/REF.kda) + 20*clamp01(apm/REF.apm));
 /* Niveau de l'adversaire (champ Division des fiches Adversaires, on prend son meilleur niveau) :
    coefficient appliqué à la victoire, au score, aux kills et assists de la game */
-const LEVELS = [['Div 5+', .6, ['Div5+']], ['Div 4', .7, ['Div4']], ['Div 3', .8, ['Div3']], ['Div 2', .9, ['Div2']], ['Div 1', 1, ['Div1']], ['TR', 1.1, ['Niveau TR']], ['Challenger', 1.2, ['ECL', 'Alpha', 'Beta']], ['Pro', 1.3, ['EPL', 'Summit']]];
+const LEVELS = [['Div 5+', .6, ['Div5+']], ['Div 4', .7, ['Div4']], ['Div 3', .8, ['Div3']], ['Div 2', .9, ['Div2']], ['Div 1', 1, ['Div1']], ['TR', 1.1, ['Niveau TR']], ['Challenger', 1.2, ['Challenger', 'ECL', 'Alpha', 'Beta']], ['Pro', 1.3, ['EPL', 'Summit']]];
 const LVL = {}; LEVELS.forEach(([, c, tags]) => tags.forEach(t => LVL[t] = c));
 function oppCoef(g, mById) {
   const m = mById[g.matchId]; if (!m) return 1;
