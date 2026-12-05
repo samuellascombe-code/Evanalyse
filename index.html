@@ -184,6 +184,15 @@ textarea.inp{width:100%;resize:vertical}
 .tile img{display:block;width:100%;height:40px;object-fit:cover}
 .tile b{display:block;padding:4px 6px 0;font:600 12px 'Chakra Petch',sans-serif}
 .tile small{display:block;padding:0 6px 5px;font-size:10px;color:var(--mute)}
+.tile.gone img{filter:grayscale(.6) brightness(.3)}.tile.gone b,.tile.gone small{opacity:.55}.tile.gone{cursor:default}
+.tile .x{position:absolute;top:2px;right:0;left:0;height:40px;display:grid;place-items:center;font:800 26px 'Chakra Petch',sans-serif}
+.tile.ban{border-color:#7A2A2A}.tile.ban .x{color:#FF5A5A}.tile.pick{border-color:var(--accLine)}.tile.pick .x{color:#2EE58A}
+.pbbar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
+.pbstep{position:relative;min-height:46px;border:1.5px solid var(--line);border-top:3px solid var(--c);border-radius:6px;overflow:hidden;background:var(--card2);display:flex;flex-direction:column;justify-content:flex-end;padding:3px 4px;opacity:.55}
+.pbstep img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.45)}
+.pbstep .k,.pbstep .t{position:relative;font:700 9px 'JetBrains Mono',monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbstep .k.ban{color:#FF7A7A}.pbstep .k.pick{color:#2EE58A}.pbstep .t{color:var(--ink);font-size:10px}
+.pbstep.done{opacity:1}.pbstep.now{opacity:1;border-color:var(--c);box-shadow:0 0 0 2px color-mix(in srgb,var(--c) 35%,transparent)}
 .tile .n{position:absolute;top:4px;left:4px;width:18px;height:18px;border-radius:4px;font:700 11px 'JetBrains Mono',monospace;display:grid;place-items:center;color:#06140D}
 .btn{border:1px solid var(--line);background:var(--card2);border-radius:8px;padding:10px 12px;font-weight:600;font-size:13px;cursor:pointer}
 .btn.on{background:var(--acc);color:#06140D;border-color:var(--acc)}
@@ -527,6 +536,10 @@ const planProps = f => { const o = {};
   if ('pub' in f) o['Publié'] = f.pub ? '__YES__' : '__NO__';
   if ('pubDate' in f) { o['date:Publié le:start'] = f.pubDate || null; if (f.pubDate) o['date:Publié le:is_datetime'] = 1; }
   if ('notes' in f) o['Notes'] = f.notes || '';
+  if ('likes' in f) o['Maps préférées adv'] = (f.likes || []).join(', ');
+  if ('dislikes' in f) o['Maps évitées adv'] = (f.dislikes || []).join(', ');
+  if ('pred' in f) o['Prédiction'] = f.pred || '';
+  if ('style' in f) o['Style de jeu'] = f.style || '';
   if ('by' in f) o['Préparé par'] = f.by || '';
   if ('space' in f) o['Espace'] = f.space;
   return o; };
@@ -535,7 +548,7 @@ const planRemote = {
     
     const r = pageOf(await mcp.callTool('Notion', 'notion-create-pages', {parent:{type:'data_source_id', data_source_id:PLAN_DS}, pages:[{properties:planProps({...f, pub:false})}]}));
     const pg = (r.pages || [])[0]; if (!pg || !pg.id) throw new Error('réponse Notion inattendue');
-    return {id:pg.id.replace(/-/g,''), name:f.name, opp:f.opp, date:f.date || null, space:f.space, bans:['','',''], picks:['','','','',''], format:'BO3', pub:false, pubDate:null, notes:'', by:f.by};
+    return {id:pg.id.replace(/-/g,''), name:f.name, opp:f.opp, date:f.date || null, space:f.space, bans:['','',''], picks:['','','','',''], format:'BO3', pub:false, pubDate:null, notes:'', likes:['','',''], dislikes:['','',''], pred:'', style:'', by:f.by};
   },
   async update(p, f) {
     
@@ -1072,6 +1085,28 @@ function vPlans() {
     ${!L.length && !coach ? '<div class="empty">Aucune préparation publiée pour l\'instant. Les coachs la publieront avant le match.</div>' : ''}
     ${planUI.err && !planUI.status ? `<div class="sub" style="color:var(--warn)">${esc(planUI.err)}</div>` : ''}`;
 }
+/* Ce que les coachs savent de l'adversaire : 4 champs séparés. Côté joueur, un champ vide ne s'affiche pas. */
+function vPlanInfo(p) {
+  const coach = coachOn(), arr = k => (p[k] && p[k].length ? p[k] : ['','','']);
+  const msel = (k, i) => `<select data-info="${k}" data-i="${i}" aria-label="${k} ${i+1}"><option value="">—</option>${MAPS.map(m => `<option ${arr(k)[i] === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>`;
+  const chips = (list, c) => `<div class="pills">${list.map(m => `<span class="pill" style="cursor:default;border-color:${c};padding:3px 10px 3px 3px;gap:6px"><img src="${mapImg(m)}" alt="" style="width:34px;height:20px;object-fit:cover;border-radius:4px">${esc(m)}</span>`).join('')}</div>`;
+  const lab = (t, c) => `<div class="mono" style="font-size:10px;color:${c};margin-bottom:4px">${t}</div>`;
+  const OPP = esc(p.opp || "l'adversaire").toUpperCase();
+  if (coach) return `<div class="card" style="display:flex;flex-direction:column;gap:10px">
+      <div>${lab('LEURS 3 MAPS PRÉFÉRÉES', 'var(--acc)')}<div class="grid3">${[0,1,2].map(i => msel('likes', i)).join('')}</div></div>
+      <div>${lab('LEURS 3 MAPS LES MOINS AIMÉES', 'var(--warn)')}<div class="grid3">${[0,1,2].map(i => msel('dislikes', i)).join('')}</div></div>
+      <div>${lab('PRÉDICTION DES COACHS', 'var(--soft)')}<textarea id="plPred" class="inp" rows="2" placeholder="Ex. : Atlantis, Silva, Cérès…">${esc(p.pred || '')}</textarea></div>
+      <div>${lab('STYLE DE JEU', 'var(--soft)')}<textarea id="plStyle" class="inp" rows="2" placeholder="Ex. : très agressifs, avancent en masse…">${esc(p.style || '')}</textarea></div>
+      ${p.notes ? `<div>${lab('AUTRES NOTES', 'var(--mute)')}<textarea id="plNotes" class="inp" rows="2">${esc(p.notes)}</textarea></div>` : ''}
+    </div>`;
+  const likes = arr('likes').filter(Boolean), dis = arr('dislikes').filter(Boolean);
+  const parts = [likes.length && `<div>${lab('LEURS MAPS PRÉFÉRÉES', 'var(--acc)')}${chips(likes, 'var(--accLine)')}</div>`,
+    dis.length && `<div>${lab('LEURS MAPS LES MOINS AIMÉES', 'var(--warn)')}${chips(dis, '#5A3A1E')}</div>`,
+    p.pred && `<div>${lab('PRÉDICTION DES COACHS', 'var(--soft)')}<div class="sub" style="white-space:pre-wrap;color:var(--ink)">${esc(p.pred)}</div></div>`,
+    p.style && `<div>${lab('STYLE DE JEU', 'var(--soft)')}<div class="sub" style="white-space:pre-wrap;color:var(--ink)">${esc(p.style)}</div></div>`,
+    p.notes && `<div class="sub" style="white-space:pre-wrap">${esc(p.notes)}</div>`].filter(Boolean);
+  return parts.length ? `<div class="card" style="display:flex;flex-direction:column;gap:10px">${parts.join('')}</div>` : '';
+}
 function vPlanHead(p) {
   const coach = coachOn();
   const state = p.pub ? `<span class="badge t1">PUBLIÉ</span><span class="sub">${p.pubDate ? 'le ' + fmtDate(p.pubDate) + ' · ' : ''}visible par les joueurs</span>`
@@ -1089,7 +1124,6 @@ function vPlanHead(p) {
       <span class="sub" style="margin-left:8px">Match</span>${coach ? `<input id="plDate" type="date" class="inp" value="${esc(String(p.date || '').slice(0,10))}">` : `<b>${p.date ? fmtDate(p.date) : '—'}</b>`}
       ${save ? `<span class="sub" style="margin-left:auto;${planUI.status === 'error' ? 'color:var(--warn)' : ''}">${esc(save)}</span>` : ''}
     </div>
-    ${coach ? `<textarea id="plNotes" class="inp" rows="2" placeholder="Consignes pour les joueurs (facultatif)">${esc(p.notes || '')}</textarea>` : (p.notes ? `<div class="sub" style="white-space:pre-wrap">${esc(p.notes)}</div>` : '')}
   </div>`;
 }
 async function createPlan() {
@@ -1124,7 +1158,17 @@ function vPickban() {
     else if (used < 2) { used++; st = used === 1 ? 'prochain choix' : 'ensuite'; c = color; bd = color; }
     return `<div class="tile" style="border-color:${bd};opacity:${op};cursor:default"><img src="${mapImg(m)}" alt=""><span class="n" style="background:${bd==='var(--line)'?'#3A4A42':color}">${i+1}</span><b style="${t&&!(t.side==='us'&&t.kind===k)?'text-decoration:line-through':''}">${esc(m)}</b><small style="color:${c}">${st}</small></div>`; }).join(''); };
   const sel = (k,i) => `<select data-pref="${k}" data-i="${i}" aria-label="${k} ${i+1}"><option value="">—</option>${MAPS.map(m => `<option ${P && P[k][i]===m?'selected':''}>${esc(m)}</option>`).join('')}</select>`;
-  const acts = [['ban-us','BAN '+US(),'#FFB774'],['pick-us','PICK '+US(),'var(--acc)'],['ban-opp','BAN '+OPP,'#9CC2FF'],['pick-opp','PICK '+OPP,'#9CC2FF']];
+  /* Déroulement : qui a le choix des maps et notre couleur, puis les étapes s'enchaînent toutes seules */
+  const meta = (pb.metas || (pb.metas = {}))[LOGK] || (pb.metas[LOGK] = {first:'us', color:'blue'});
+  const ORDER = (P && P.format === 'BO5') ? ['ban','ban','pick','pick','ban','ban','pick','pick','pick'] : ['ban','ban','pick','pick','ban','ban','pick'];
+  const sideAt = i => (i % 2 === 0) === (meta.first === 'us') ? 'us' : 'opp';
+  const nth = i => ORDER.slice(0, i + 1).filter((k, j) => k === ORDER[i] && sideAt(j) === sideAt(i)).length;
+  const stepLab = i => (ORDER[i] === 'ban' ? 'Ban ' : 'Pick ') + nth(i) + ' ' + (sideAt(i) === 'us' ? US() : OPP);
+  const COL = {blue:'#3D8BFF', orange:'#FF9F43'}, usC = COL[meta.color], oppC = COL[meta.color === 'blue' ? 'orange' : 'blue'];
+  const cur = pb.log.length, done = cur >= ORDER.length;
+  const bar = ORDER.map((k, i) => { const e = pb.log[i], c = sideAt(i) === 'us' ? usC : oppC, now = i === cur;
+    return `<div class="pbstep${now ? ' now' : ''}${e ? ' done' : ''}" style="--c:${c}" title="${esc(stepLab(i))}${e ? ' : ' + esc(e.map) : ''}">
+      ${e ? `<img src="${mapImg(e.map)}" alt="">` : ''}<span class="k ${k}">${k === 'ban' ? 'BAN' : 'PICK'}</span><span class="t">${e ? esc(MAP_SHORT[e.map] || e.map) : esc(sideAt(i) === 'us' ? US() : OPP)}</span></div>`; }).join('');
   return `
     <div style="display:flex;align-items:center;gap:10px"><h1>${claw()}Pick &amp; ban</h1>${coachOn()?'<span class="badge t1" style="margin-left:auto">MODE COACH</span>':''}</div>
     <datalist id="teamlist">${[...new Set((data.matchs||[]).flatMap(m => [...m.a, ...m.b]).map(i => (data.teams||{})[i]).filter(Boolean))].sort().map(n => `<option value="${esc(n)}">`).join('')}</datalist>
@@ -1136,14 +1180,19 @@ function vPickban() {
       ${coachOn() ? `<div class="grid3">${[0,1,2].map(i => sel('bans',i)).join('')}</div>` : `<div class="grid3">${line('ban', P.bans.filter(Boolean), '#FFB774')}</div>`}
       <div class="mono" style="font-size:10px;color:var(--acc)">NOS ${NPICK(P)} PICKS, DANS L'ORDRE</div>
       ${coachOn() ? `<div class="grid3">${[...Array(NPICK(P)).keys()].map(i => sel('picks',i)).join('')}</div>` : `<div class="grid3">${line('pick', P.picks.slice(0, NPICK(P)).filter(Boolean), 'var(--acc)')}</div>`}
+      ${vPlanInfo(P)}
     </div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <h2>${claw('#9CC2FF')}Déroulement du pick &amp; ban</h2>
-      <div class="grid2">${acts.map(([id,l,c]) => `<button class="btn" data-act="${id}" style="border-color:${c};${pb.act===id?`background:${c};color:#06140D`:`color:${c}`}">${esc(l)}</button>`).join('')}</div>
-      <div class="sub">Puis touche la map concernée.</div>
-      <div class="grid3 pool">${MAPS.map(m => { const t = taken[m]; const s = maps[m];
-        return `<button class="tile" data-map="${esc(m)}" style="opacity:${t?.4:1}" ${t?'aria-disabled="true"':''}><img src="${mapImg(m)}" alt=""><b>${esc(m)}</b><small>${t?esc(lab(t)):s?`WR ${pct(s.w,s.n)} · ${s.n} g`:'pas de game'}</small></button>`; }).join('')}</div>
-      ${pb.log.map((e,i) => `<div style="display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:6px"><span class="num sub">${i+1}</span><span class="mono" style="width:80px;font-size:11px;font-weight:700;color:${e.side==='us'?(e.kind==='ban'?'#FFB774':'var(--acc)'):'#9CC2FF'}">${esc(lab(e))}</span><b>${esc(e.map)}</b><button class="btn" data-del="${i}" aria-label="Supprimer" style="margin-left:auto;padding:6px 10px">×</button></div>`).join('')}
+      <div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center">
+        <span class="sub">Choix des maps</span><span class="seg" role="group" aria-label="Qui a le choix des maps">${[['us', US()], ['opp', OPP]].map(([v, l]) => `<button class="btn" data-pbfirst="${v}" aria-pressed="${meta.first === v}">${esc(l)}</button>`).join('')}</span>
+        <span class="sub">Notre couleur</span><span class="seg" role="group" aria-label="Notre couleur">${[['blue', 'Bleu'], ['orange', 'Orange']].map(([v, l]) => `<button class="btn" data-pbcolor="${v}" aria-pressed="${meta.color === v}" style="${meta.color === v ? `background:${COL[v]};border-color:${COL[v]}` : `color:${COL[v]}`}">${l}</button>`).join('')}</span>
+      </div>
+      <div class="pbbar">${bar}</div>
+      <div style="font:700 18px 'Chakra Petch';color:${done ? 'var(--acc)' : sideAt(cur) === 'us' ? usC : oppC}">${done ? 'Pick &amp; ban terminé' : esc(stepLab(cur))}</div>
+      <div class="sub">${done ? 'Annule la dernière étape pour corriger.' : 'Touche la map concernée.'}</div>
+      <div class="grid3 pool">${MAPS.map(m => { const t = taken[m]; const st = maps[m];
+        return `<button class="tile${t ? ' gone ' + t.kind : ''}" data-map="${esc(m)}" ${t || done ? 'aria-disabled="true"' : ''}><img src="${mapImg(m)}" alt="">${t ? `<span class="x" aria-hidden="true">${t.kind === 'ban' ? '✕' : '✓'}</span>` : ''}<b>${esc(m)}</b><small>${t ? esc(lab(t)) : st ? `WR ${pct(st.w,st.n)} · ${st.n} g` : 'pas de game'}</small></button>`; }).join('')}</div>
       <div style="display:flex;gap:8px"><button class="btn" id="undo" style="flex:1;color:#FFB774">↶ Annuler la dernière</button><button class="btn" id="reset">Reset le pick &amp; ban</button></div>
     </div></div>
     ${vDuel()}
@@ -1246,8 +1295,13 @@ view.addEventListener('click', e => {
   if (b.dataset.mapopen) { const k = b.dataset.mapopen; flipMaps(() => { openMap = openMap === k ? '' : k; patchMaps(); }); if (openMap) setTimeout(() => { const el = document.querySelector('.mcard.open'); if (el) el.scrollIntoView({block:'nearest', behavior:'smooth'}); }, 0); return; }
   if (b.dataset.mopen) { const k = b.dataset.mopen; openMatch.has(k) ? openMatch.delete(k) : openMatch.add(k); render(); return; }
   if (b.dataset.cmp) { const n = b.dataset.cmp; if (compare.includes(n)) { if (compare.length > 1) compare = compare.filter(x => x !== n); } else compare = [...compare.slice(-(MAX_CMP - 1)), n]; render(); return; }
-  if (b.dataset.act) { pb.act = b.dataset.act; }
-  else if (b.dataset.map) { if (pb.log.some(x => x.map === b.dataset.map)) return; const [kind, side] = pb.act.split('-'); pb.log.push({map:b.dataset.map, kind, side}); }
+  if (b.dataset.pbfirst || b.dataset.pbcolor) { const P = curPlan(), K = P ? P.id : '_'; const m = (pb.metas || (pb.metas = {}))[K] || (pb.metas[K] = {first:'us', color:'blue'});
+    if (b.dataset.pbcolor) m.color = b.dataset.pbcolor;
+    else { m.first = b.dataset.pbfirst; pb.log.forEach((e, i) => { e.side = (i % 2 === 0) === (m.first === 'us') ? 'us' : 'opp'; }); } }
+  else if (b.dataset.map) { const P = curPlan(), K = P ? P.id : '_', m = (pb.metas || {})[K] || {first:'us'};
+    const ORDER = (P && P.format === 'BO5') ? ['ban','ban','pick','pick','ban','ban','pick','pick','pick'] : ['ban','ban','pick','pick','ban','ban','pick'];
+    const i = pb.log.length; if (i >= ORDER.length || pb.log.some(x => x.map === b.dataset.map)) return;
+    pb.log.push({map:b.dataset.map, kind:ORDER[i], side:(i % 2 === 0) === (m.first === 'us') ? 'us' : 'opp'}); }
   else if (b.dataset.del) { pb.log.splice(+b.dataset.del, 1); }
   else if (b.id === 'undo') { pb.log.pop(); }
   else if (b.id === 'reset') { pb.log.length = 0; }
@@ -1262,6 +1316,9 @@ view.addEventListener('change', e => {
   if (P && s.id === 'plDate') { queuePlanSave(P, {date: s.value}); render(); }
   if (P && s.id === 'plName') { queuePlanSave(P, {name: s.value.trim().slice(0,60)}); }
   if (P && s.id === 'plNotes') { queuePlanSave(P, {notes: s.value}); }
+  if (P && s.id === 'plPred') { queuePlanSave(P, {pred: s.value}); }
+  if (P && s.id === 'plStyle') { queuePlanSave(P, {style: s.value}); }
+  if (P && s.dataset.info) { const k = s.dataset.info, a = [...(P[k] && P[k].length ? P[k] : ['','',''])]; a[+s.dataset.i] = s.value; queuePlanSave(P, {[k]: a}); render(); }
 });
 view.addEventListener('submit', e => {
   if (e.target.id !== 'login') return; e.preventDefault();

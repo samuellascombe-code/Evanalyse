@@ -85,7 +85,7 @@ async function fromNotion(token, auth) {
   const pid = { mystic: {}, nyffin: {} }; P1.forEach(p => pid.mystic[txt(p.properties['Pseudo'])] = nid(p.id)); P2.forEach(p => pid.nyffin[txt(p.properties['Pseudo'])] = nid(p.id));
   const players = [...new Set(Object.values(pname))].filter(n => stats.some(s => s.player === n)).map(n => ({ id: n, name: n }));
   const plans = PL.map(x => { const p = x.properties; return { id: nid(x.id), name: txt(p['Nom']), space: sel(p['Espace']) || 'Mystic', opp: txt(p['Adversaire']), date: dt(p['Date du match']),
-    bans: [1,2,3].map(i => sel(p['Ban ' + i]) || ''), picks: [1,2,3,4,5].map(i => sel(p['Pick ' + i]) || ''), format: sel(p['Format']) || 'BO3', pub: !!(p['Publié'] || {}).checkbox, pubDate: dt(p['Publié le']), notes: txt(p['Notes']), by: txt(p['Préparé par']), edited: x.last_edited_time }; });
+    bans: [1,2,3].map(i => sel(p['Ban ' + i]) || ''), picks: [1,2,3,4,5].map(i => sel(p['Pick ' + i]) || ''), format: sel(p['Format']) || 'BO3', pub: !!(p['Publié'] || {}).checkbox, pubDate: dt(p['Publié le']), notes: txt(p['Notes']), likes: [0,1,2].map(i => (txt(p['Maps préférées adv']).split(',')[i] || '').trim()), dislikes: [0,1,2].map(i => (txt(p['Maps évitées adv']).split(',')[i] || '').trim()), pred: txt(p['Prédiction']), style: txt(p['Style de jeu']), by: txt(p['Préparé par']), edited: x.last_edited_time }; });
   /* Espaces étanches : on ne renvoie que les données des espaces du code d'accès */
   const SP = { mystic: 'Mystic', nyffin: 'NYFFIN' };
   const ok = t => auth.teams.includes(t), coach = t => auth.coach.includes(t);

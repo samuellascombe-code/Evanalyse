@@ -11,7 +11,7 @@ async function playerPageId(team, me, H) {
 const ALLOWED_DS = ['42c698f8-388f-8142-8c29-000b2e75761d', '42a698f8-388f-81a4-b7ea-000ba3dc094b', '42a698f8-388f-815f-9a3c-000b832f0b6d'];
 const T = {
   title: ['Nom', 'Axe'],
-  text: ['Adversaire', 'Notes', 'Préparé par', 'Texte pour le joueur', 'Objectif mesurable'],
+  text: ['Adversaire', 'Notes', 'Préparé par', 'Texte pour le joueur', 'Objectif mesurable', 'Maps préférées adv', 'Maps évitées adv', 'Prédiction', 'Style de jeu'],
   select: ['Espace', 'Format', 'Ban 1', 'Ban 2', 'Ban 3', 'Pick 1', 'Pick 2', 'Pick 3', 'Pick 4', 'Pick 5', 'Type', 'Statut'],
   checkbox: ['Publié', 'Engagé'],
   number: ['Ordre'],
