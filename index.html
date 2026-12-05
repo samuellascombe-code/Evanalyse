@@ -645,6 +645,9 @@ function compute() {
   });
   const adj = o => ({wr:o.wc/(o.n || 1), avg:o.nsc ? o.scc/o.ns : 0, kda:o.kac/(o.d || 1), apm:o.nac ? o.ac/o.na : 0});
   const list = Object.values(P).map(p => ({...p, avg:p.ns ? p.sc/p.ns : 0, kd:p.d ? p.k/p.d : p.k, kda:(p.k + p.a)/(p.d || 1), wr:p.n ? p.w/p.n : 0, kpm:p.k/p.n, dpm:p.d/p.n, apm:p.na ? p.a/p.na : 0, adj:adj(p)}));
+  /* Seuls les joueurs du roster apparaissent : un coach (ex. Paascool chez Mystic) n'est plus classé, ses games restent comptées pour l'équipe */
+  const notPlayer = n => { const r = (ROSTER[team] || []).find(x => x[0] === n); return r && !r[1].startsWith('Joueur'); };
+  for (let i = list.length - 1; i >= 0; i--) if (notPlayer(list[i].name)) list.splice(i, 1);
   list.forEach(p => {
     p.radar = axesOf(p, RADAR);
     p.impact = impactOfAxes(axesOf(p));
