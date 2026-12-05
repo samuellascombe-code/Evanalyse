@@ -75,6 +75,9 @@ async function fromNotion(token, auth) {
   const keepM = new Set(M.filter(m => (m.properties['Garder avec remplaçant'] || {}).checkbox).map(m => nid(m.id)));
   const gMatch = {}; G.forEach(g => gMatch[nid(g.id)] = rel(g.properties['Match'])[0]);
   const hiddenGames = new Set(S.filter(s => hidden.has(rel(s.properties['Joueur'])[0])).map(s => rel(s.properties['Game'])[0]).filter(g => !keepM.has(gMatch[g])));
+  /* Les mix ne comptent jamais dans les stats : toute game d'un match dont le titre contient « Mix » / « Mixte » est écartée */
+  const mixM = new Set(M.filter(m => /\bmix(te)?\b/i.test(txt(m.properties['Equipe affrontée']))).map(m => nid(m.id)));
+  G.forEach(g => { if (mixM.has(nid(rel(g.properties['Match'])[0] || ''))) hiddenGames.add(nid(g.id)); });
   const stats = S.filter(s => !hiddenGames.has(rel(s.properties['Game'])[0]) && !hidden.has(rel(s.properties['Joueur'])[0])).map(s => ({ player: pname[rel(s.properties['Joueur'])[0]], game: rel(s.properties['Game'])[0], score: num(s.properties['Score']), k: num(s.properties['Kills']) || 0, d: num(s.properties['Morts']) || 0, a: num(s.properties['Assists']) })).filter(s => s.player && s.game);
   const axOf = (a, space) => { const p = a.properties; return { id: nid(a.id), space, player: pname[rel(p['Joueur'])[0]], type: sel(p['Type']) || "Piste d'amélioration", title: txt(p['Axe']), text: txt(p['Texte pour le joueur']),
     ind: txt(p['Objectif mesurable']) || txt(p['Indicateur']), status: sel(p['Statut']) || 'En cours', engaged: !!(p['Engagé'] || {}).checkbox, engDate: dt(p['Engagé le']), valDate: dt(p['Validé le']), order: num(p['Ordre']) }; };
