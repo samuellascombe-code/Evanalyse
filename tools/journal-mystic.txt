@@ -22,3 +22,5 @@
 11-11 Warthox 8 importé 4-4 (Zer0 : BUISSONAUCHOMAGE = Elite, CHEVALIERNOIR = Nelkaa, JETONFORTNITE = Ziter, FAZEXIPY = Ipy)
 08-12 OG : VOD indisponible sur YouTube (Ci2_5iSOPfc)
 07-29 WTX 8 importé 3-5 (Notion dit 4-3) ; Paascool joue G1-G4 ; G1 score Nelkaa 900 peu lisible
+10-13 CL quart V.Supra : diffusion 3 h (_a8D6Y3mbNQ), script v2 OK ; Mystic = G6 Silva + G7 Engine (2-0), importés. Les autres maps de la VOD = autres équipes (OBS/PAF, LYC/VIT?, PCS/DGT)
+10-20 CL demi PCS : 4 maps sur la VOD (Artefact L, Silva W, Polaris W, Atlantis L) importées ; la 5e map (défaite, 2-3) n'est pas sur la VOD. 2 faux positifs (gameplay, transition jaune)

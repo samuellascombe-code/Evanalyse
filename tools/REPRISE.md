@@ -86,7 +86,12 @@ Note de reprise pour continuer le travail dans une autre session Claude. À lire
 6. Importer depuis l'onglet de l'app avec `tools/import-helper.js` (`__impM(D, team, CODE)`).
 7. Noter le résultat dans `tools/journal-*.txt`.
 
-Les VOD de diffusion (Summit, Challenger League, live de 8 h) ont un autre habillage, et le script ne les détecte pas. Elles sont à traiter autrement.
+VOD de diffusion (Challenger League, Summit) : depuis le 05/12 le script les gère.
+- L'écran de fin est le même qu'en scrim, mais l'équipe du haut est en jaune (pas orange) et l'écran n'apparaît que 15-20 s à l'antenne : masque de couleur élargi, seuil storyboard abaissé (o≥2, b≥8), confirmation jusqu'à ±24 s.
+- Au-delà de 2 h 30 de VOD, pas de fouille des trous (trop long) : le storyboard suffit.
+- La VOD contient souvent d'autres matchs : ne garder que les maps où Mystic apparaît.
+- Faux positifs fréquents (transition jaune « Challenger League », HUD en jeu) : les écarter à la lecture.
+- L'écran de fin s'anime : si la planche est coupée, recapturer la frame 2-3 s plus tôt ou plus tard.
 
 ## État au 05/12
 
@@ -101,11 +106,8 @@ Import en cours, de la VOD la plus récente à la plus ancienne. Détail dans `t
 - Fait : toutes les VOD de scrims depuis le 23/07 (21 VOD, de WTX 29/07 à Warthox 11/11).
 - MCT vs. OG 12/08 : VOD indisponible sur YouTube (Ci2_5iSOPfc), demander un autre lien.
 - Pseudos fun (Warthox 11/11) : BUISSONAUCHOMAGE = Elite, CHEVALIERNOIR = Nelkaa, JETONFORTNITE = Ziter, FAZEXIPY = Ipy.
-- Non traitées, VOD de diffusion :
-  - Summit 2 du 27/09 : GLC, INES, LYC, V.Supra ;
-  - Summit 3 Shifters du 25/10 ;
-  - CL quart V.Supra 13/10 ;
-  - CL demi PCS 20/10.
+- CL quart V.Supra 13/10 (2-0) et CL demi PCS 20/10 importés (demi : 4 maps sur 5, la 5e n'est pas sur la VOD).
+- Diffusions encore à faire avec le script v2 : Summit 2 du 27/09 (GLC, INES, LYC, V.Supra) et Summit 3 Shifters du 25/10.
 - Non traités, mix ou Nocturne : Nocturne 12/09 (×2), Mix mystic 25/10, Mix pré-Liège 12/11.
 - Stats de remplaçants non saisies, faute de fiche joueur : SIIXIOZ (Solary 02/09) et BIGTAZ (Mix OG).
 
