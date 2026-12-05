@@ -16,3 +16,9 @@ test('templates.json : les 12 maps et les 6 joueurs Mystic calibrés', () => {
   assert.deepEqual(Object.keys(tpl.maps).sort(), [...MAPS].sort());
   assert.deepEqual(Object.keys(tpl.names).sort(), ['Elite', 'Ipy', 'Nelkaa', 'Paascool', 'Readz', 'Ziter']);
 });
+import { unpackGray } from '../../extension/src/core/detect.js';
+test('templates.json : références pick & ban Paname + Challenger, signatures 32×18', async () => {
+  const t = JSON.parse((await import('node:fs')).readFileSync(new URL('../../extension/src/core/templates.json', import.meta.url)));
+  assert.ok(t.pb.some(r => r.format === 'ligue-paname') && t.pb.some(r => r.format === 'challenger'));
+  t.pb.forEach(r => assert.equal(unpackGray(r.sig).length, 576));
+});
