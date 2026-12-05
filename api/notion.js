@@ -76,6 +76,12 @@ module.exports = async (req, res) => {
       }
       return res.end(JSON.stringify({ pages }));
     }
+    if (tool === 'import-vod') {
+      /* Extracteur de VOD : match + pick & ban + games (anti-doublons) + stats. Mystic / NYFFIN : coach de l'équipe ; Scouting : tout coach. */
+      const team = { Mystic: 'mystic', NYFFIN: 'nyffin' }[args.space];
+      if (!(team ? auth.coach.includes(team) : args.space === 'Scouting' && auth.coach.length)) { res.statusCode = 403; return res.end('{"error":"réservé aux coachs"}'); }
+      return res.end(JSON.stringify(await require('./_importvod').importVod(args, { fetch, token })));
+    }
     if (tool === 'import-game') {
       /* Saisie d'une game lue sur une VOD : la game (base Games, reliée au match) + une ligne de stats par joueur. Coach de l'équipe uniquement. */
       const { match, title, vod, n, map, us, them, t, p = {}, team: tm = 'nyffin' } = args;
