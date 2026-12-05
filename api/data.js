@@ -95,10 +95,12 @@ async function fromNotion(token, auth) {
   const plansF = plans.filter(pl => { const t = pl.space === 'NYFFIN' ? 'nyffin' : 'mystic'; return ok(t) && (coach(t) || pl.pub); });
   const pidF = { mystic: ok('mystic') ? pid.mystic : {}, nyffin: ok('nyffin') ? pid.nyffin : {} };
   const playersF = players.filter(p => (ok('mystic') && P1n.has(p.name)) || (ok('nyffin') && P2n.has(p.name)));
-  return { source: 'notion', auth, players: playersF, games: gamesF, stats: statsF, axes: axesF, matchs, teams, levels, plans: plansF, pid: pidF };
+  const aliases = { ...(ok('mystic') ? require('./_aliases')(P1) : {}), ...(ok('nyffin') ? require('./_aliases')(P2) : {}) };
+  return { source: 'notion', auth, aliases, players: playersF, games: gamesF, stats: statsF, axes: axesF, matchs, teams, levels, plans: plansF, pid: pidF };
 }
 
 module.exports = async (req, res) => {
+  if (require('./_cors')(req, res)) return;
   res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json; charset=utf-8');
   const auth = authOf(req);
   if (!auth) { res.statusCode = 401; return res.end(JSON.stringify({ error: 'code' })); }

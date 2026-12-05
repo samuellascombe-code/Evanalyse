@@ -1,0 +1,74 @@
+// Extracteur EvAnalyse : bouton sur la page vidéo → parcours → lecture → regroupement → import automatique si tout est sûr, sinon validation.
+import { readRow, ROWS, looksRead } from './core/endscreen.js';
+import { crop } from './core/image.js';
+import { unpackTemplates } from './core/glyphs.js';
+import { wordSignature, matchSignature, packSig } from './core/signature.js';
+import { groupMatches, toPayload, isSure } from './core/assemble.js';
+import { unpackGray } from './core/detect.js';
+import { grab, seek, thumb } from './sources/frames.js';
+import * as YT from './sources/youtube.js';
+import * as TW from './sources/twitch.js';
+import { getData, importVod, getLearned, setLearned } from './api.js';
+import { openPanel, toast } from './ui/panel.js';
+
+const SURE = 0.9;
+const TAG = { top: { x: 20, y: 392, w: 220, h: 36 }, bot: { x: 20, y: 742, w: 220, h: 36 } };
+const MAPRECT = { x: 1660, y: 50, w: 255, h: 36 };
+const merge = (a, b) => { const o = { ...a }; for (const [k, l] of Object.entries(b || {})) o[k] = [...(o[k] || []), ...l]; return o; };
+
+export function boot() {
+  if (document.getElementById('evx-btn')) return;
+  const b = document.createElement('button'); b.id = 'evx-btn'; b.textContent = 'EvAnalyse · analyser la VOD';
+  b.style.cssText = 'position:fixed;right:16px;bottom:16px;z-index:2147483646;padding:10px 14px;border:0;border-radius:8px;background:#3ddc84;color:#08110b;font:700 13px system-ui;cursor:pointer;box-shadow:0 4px 16px #0008';
+  b.onclick = () => run().catch(e => toast('Erreur : ' + e.message, true));
+  document.body.appendChild(b);
+}
+
+async function run() {
+  const isYT = location.hostname.includes('youtube'), source = isYT ? 'youtube' : 'twitch';
+  const video = document.querySelector('video'), vid = isYT ? YT.videoId() : TW.videoId();
+  if (!video || !vid) throw new Error('aucune vidéo sur cette page');
+  toast('Chargement des données…');
+  const [data, learned, bundled] = await Promise.all([getData(), getLearned(), fetch(chrome.runtime.getURL('src/core/templates.json')).then(r => r.json())]);
+  const T = unpackTemplates(bundled.digits), names = merge(bundled.names, learned.names), maps = merge(bundled.maps, learned.maps), tags = learned.tags || {};
+  const pbRefs = [...(bundled.pb || []), ...(learned.pb || [])].map(r => ({ ...r, sig: unpackGray(r.sig) }));
+  const prog = p => toast(`Analyse : ${p.phase} ${p.done}/${p.total}`);
+  const { ends, pbs } = isYT ? await YT.scanYouTube(video, pbRefs, prog) : await TW.scanTwitch(video, pbRefs, prog);
+  const teamOf = { ...Object.fromEntries(Object.keys(data.pid.mystic || {}).map(n => [n, 'Mystic'])), ...Object.fromEntries(Object.keys(data.pid.nyffin || {}).map(n => [n, 'NYFFIN'])) };
+
+  const items = [];
+  for (const [i, t] of ends.entries()) {
+    toast(`Lecture des écrans de fin ${i + 1}/${ends.length}`);
+    await seek(video, t + 1, 500); const f = grab(video);
+    const rows = { top: readRow(f, 'top', T), bot: readRow(f, 'bot', T) };
+    if (!looksRead(rows.top, rows.bot)) continue; // plan caméra, pas un écran de fin
+    const mapSig = wordSignature(crop(f, MAPRECT), true), map = matchSignature(mapSig, maps);
+    for (const rk of ['top', 'bot']) rows[rk].players.forEach(p => { p.sig = wordSignature(crop(f, { x: Math.round(p.c - 115), y: ROWS[rk].name, w: 230, h: 36 })); p.who = matchSignature(p.sig, names); });
+    const ours = rk => rows[rk].players.filter(p => p.who.conf >= SURE && teamOf[p.who.label]).length;
+    const side = ours('top') >= 2 ? 'top' : ours('bot') >= 2 ? 'bot' : null, other = side === 'top' ? 'bot' : 'top';
+    const space = side ? teamOf[rows[side].players.find(p => p.who.conf >= SURE && teamOf[p.who.label]).who.label] : 'Scouting';
+    const tagSig = rk => wordSignature(crop(f, TAG[rk])), tagIds = ['top', 'bot'].map(rk => { const m = matchSignature(tagSig(rk), tags); return m.conf >= SURE ? m.label : null; });
+    const S = side || 'top', O = side ? other : 'bot';
+    const players = side ? rows[side].players.map(p => [p.who.conf >= SURE ? p.who.label : null, p.score.value, p.k.value, p.d.value, p.a.value, p]) : null;
+    const sure = map.conf >= SURE && rows[S].pct !== null && rows[O].pct !== null && (!players || players.every(p => p[0] && p.slice(1, 5).every(x => x !== null) && p[5].conf >= SURE));
+    items.push({ t, map: map.conf >= SURE ? map.label : null, mapSig, us: rows[S].pct, them: rows[O].pct, side, space, players, sure, tags: tagIds.every(Boolean) ? tagIds : null, tagSigs: ['top', 'bot'].map(tagSig), img: thumb(video) });
+  }
+  for (const t of pbs) { await seek(video, t + 1, 500); items.push({ pickban: true, t, pb: { img: thumb(video, 960) } }); }
+
+  const matches = groupMatches(items).map(m => {
+    const space = (m.games.find(g => g.space !== 'Scouting') || m.games[0]).space;
+    const existing = (data.matchs || []).find(x => String(x.vod || '').includes(vid) && (space === 'Scouting' || x.space === space));
+    return { ...m, space, matchId: existing ? existing.id : null, teamsKnown: !!existing || !!m.teams, format: m.games.length > 3 ? 'BO5' : 'BO3', source, vid };
+  });
+  const auto = matches.length && matches.every(m => isSure(m) && m.matchId && !m.pickban);
+  if (auto) {
+    for (const m of matches) await importVod(toPayload(m, { space: m.space, source, vid, matchId: m.matchId }));
+    return toast(`Importé automatiquement : ${matches.reduce((n, m) => n + m.games.length, 0)} maps dans ${matches.length} match(s).`);
+  }
+  openPanel({ matches, data, source, vid, onImport: async (edited, newLearned) => {
+    const l = await getLearned();
+    for (const [k, v] of Object.entries(newLearned)) for (const [label, sigs] of Object.entries(v)) (l[k][label] = l[k][label] || []).push(...sigs.map(packSig));
+    await setLearned(l);
+    const out = []; for (const m of edited) out.push(await importVod(m)); return out;
+  } });
+}

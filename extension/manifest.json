@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "EvAnalyse — extracteur de VOD",
+  "version": "0.1.0",
+  "description": "Repère et lit les écrans de fin et le pick & ban des VOD EVA (YouTube, Twitch), puis importe dans EvAnalyse.",
+  "permissions": ["storage"],
+  "host_permissions": ["https://evanalyse-zeta.vercel.app/*"],
+  "options_page": "options.html",
+  "content_scripts": [{
+    "matches": ["https://www.youtube.com/*", "https://www.twitch.tv/*"],
+    "js": ["content.js"],
+    "run_at": "document_idle"
+  }],
+  "web_accessible_resources": [{ "resources": ["src/*", "src/*/*"], "matches": ["https://www.youtube.com/*", "https://www.twitch.tv/*"] }]
+}
