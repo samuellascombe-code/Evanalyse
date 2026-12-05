@@ -687,7 +687,7 @@ function vJoueurs() {
   const table = AX.map((a,i) => { const vs = sel.map(p => p.radar[i]); const m = Math.max(...vs);
     return `<tr><td>${a}</td>${sel.map((p,j) => `<td class="num" style="${vs[j]===m&&sel.length>1?`color:${colorOf(sel[j].name)};font-weight:700`:''}">${p.radar[i]}</td>`).join('')}</tr>`; }).join('');
   return `
-    <div><h1>${claw()}Joueurs</h1><div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">${seasonSeg()}<span>Depuis le ${frDate(statsFrom())} · ${TG().length} games · ${live?'Notion':'données du 02/12'}</span></div></div>
+    <div><h1>${claw()}Joueurs</h1><div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px">${seasonSeg()}<span>Depuis le ${frDate(statsFrom())} · ${TG().length} games · ${live?'Notion':'données du 02/12'}</span></div></div>
     <div class="cut"><div style="display:flex;align-items:center;gap:14px">
       <img class="av" src="${photo(top.name)}" alt="" style="width:58px;height:58px;border-width:2px;box-shadow:0 0 22px color-mix(in srgb,var(--acc) 45%,transparent)">
       <div style="flex:1"><div class="mono" style="font-size:10px;color:var(--acc)">MEILLEUR SCORE D'IMPACT</div>
@@ -962,7 +962,7 @@ function vMaps() {
     </div>`;
   };
   return `<h1>${claw()}Maps</h1>
-    <div class="sub" style="margin-bottom:6px">${seasonSeg()}</div><div class="sub">Depuis le ${frDate(statsFrom())}. Une map est fiable quand chaque joueur de la compo y a joué au moins ${MIN_MAP_GAMES} games avec l'équipe.</div>
+    <div class="sub" style="margin:16px 0 6px">${seasonSeg()}</div><div class="sub">Depuis le ${frDate(statsFrom())}. Une map est fiable quand chaque joueur de la compo y a joué au moins ${MIN_MAP_GAMES} games avec l'équipe.</div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div><div class="mono" style="font-size:10px;color:var(--acc);margin-bottom:6px">NOS FORCES</div><div class="pills">${strong.map(x => chip(x, 'var(--acc)')).join('') || '<span class="sub">Pas encore de map à 60 % sur 3 games ou plus.</span>'}</div></div>
       <div><div class="mono" style="font-size:10px;color:var(--warn);margin-bottom:6px">À TRAVAILLER</div><div class="pills">${weak.map(x => chip(x, 'var(--warn)')).join('') || '<span class="sub">Aucune map sous 45 % sur 3 games ou plus.</span>'}</div></div>
