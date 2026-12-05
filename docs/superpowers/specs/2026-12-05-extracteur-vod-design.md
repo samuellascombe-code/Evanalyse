@@ -69,11 +69,14 @@ Le favori de navigateur est écarté parce que YouTube le bloque (Trusted Types)
   - Chaque format a un « profil » : zones à regarder, couleurs, seuils. L'outil essaie les profils et garde celui qui colle.
 - **YouTube.** On utilise les vignettes du storyboard pour un premier passage rapide (1 vignette toutes les 10 s environ), puis on confirme en se déplaçant dans la vidéo. C'est déjà prouvé sur une trentaine de VOD.
 - **Twitch.** Pas de storyboard équivalent garanti, donc on parcourt la vidéo par sauts (toutes les 5 à 8 s) en lisant l'image.
-  - **À vérifier en premier (spike)** : que l'image de la vidéo Twitch est lisible dans un canvas. Si elle ne l'est pas, il faut une autre voie, par exemple les vignettes d'aperçu de Twitch.
+  - Vérifié le 05/12 : l'image Twitch est lisible dans un canvas, en 1080p. Un déplacement dans la vidéo prend environ 1 s, donc une VOD de 4 h demande environ 30 min de parcours fin. Il faut prévoir un premier passage grossier (toutes les 60 s, à la recherche des écrans de fin et du pick & ban), puis affiner autour des candidats.
 - **Écran de pick & ban.** Sur les diffusions, c'est un écran dédié titré « PICK & BAN », avec des cartes de maps. Chaque format officiel a son profil de repérage.
-- **Ligue locale.** On ne sait pas encore si le pick & ban est visible à l'image. Zer0 doit fournir une VOD.
-  - S'il est visible, on ajoute un profil.
-  - Sinon, l'écran de validation propose une saisie du pick & ban en quelques clics.
+- **Ligue locale (Paname League, VOD Twitch 2945443265, vérifiée le 05/12).** Un écran « CHOIX DES MAPS » s'affiche avant chaque match. On y voit :
+  - le format (« BEST OF 3 ») et les deux tags d'équipe (ex. XAL | NDG) ;
+  - les 2 bans de chaque équipe, rangés sous le tag de l'équipe, avec le nom de la map écrit (ex. XAL : Silva, Reef Point ; NDG : Cérès, Polaris) ;
+  - les maps jouées, en grandes cartes de gauche à droite avec leur nom écrit (ex. Outlaw, Engine, Atlantis).
+  - Ce qui n'est pas affiché : l'ordre exact entre les bans, et quelle équipe a pické quelle map. L'outil les déduit de la règle du draft alterné (l'équipe qui commence fait les étapes 1, 3, 5, 7) une fois que Zer0 a indiqué l'équipe qui commence à la validation. Ces champs déduits sont marqués « déduit ».
+  - Les noms de maps sont écrits en clair : on les lit par OCR et on les rapproche de la liste des maps, ou on compare les cartes à des modèles.
 - **Faux positifs connus** (transition jaune « Challenger League », HUD en jeu, écran de fin qui reste affiché) : on les filtre en vérifiant que l'écran contient bien 2 rangées de 4 blocs joueur lisibles. Ceux qui restent sont décochables à la validation.
 
 ### 2. Lecture sans IA
@@ -120,10 +123,9 @@ Le favori de navigateur est écarté parce que YouTube le bloque (Trusted Types)
 
 ### 6. Ordre de construction (ma proposition)
 
-1. Spike Twitch (lisibilité de l'image).
-2. Lecture des chiffres et des pseudos sur les écrans de fin, calibrée et mesurée sur les games déjà dans Notion.
-3. Écran de validation et import des maps et des stats (Mystic, NYFFIN, scouting).
-4. Pick & ban : diffusions officielles d'abord, ligue locale dès qu'une VOD de référence est disponible.
+1. Lecture des chiffres et des pseudos sur les écrans de fin, calibrée et mesurée sur les games déjà dans Notion.
+2. Écran de validation et import des maps et des stats (Mystic, NYFFIN, scouting).
+3. Pick & ban : écran « CHOIX DES MAPS » de la ligue locale et écran « PICK & BAN » des diffusions.
 
 ## Décidé par Zer0
 
@@ -153,6 +155,5 @@ Le favori de navigateur est écarté parce que YouTube le bloque (Trusted Types)
 
 ## Questions ouvertes
 
-1. À quoi ressemble le pick & ban des soirs de ligue locale (écran sur le stream de la salle ou rien) ? Zer0 doit fournir une VOD.
-2. Des VOD de référence pour chaque format, à fournir par Zer0 : Pro League, LCT (Twitch), ligue locale.
-3. Spike Twitch : l'image est-elle lisible dans un canvas ?
+1. Une VOD de référence Pro League, à fournir par Zer0.
+2. VOD de référence reçues : LCT Twitch 2944123848, Paname League (ligue locale) Twitch 2945443265, Challenger League YouTube _a8D6Y3mbNQ.
