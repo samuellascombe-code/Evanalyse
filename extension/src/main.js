@@ -6,6 +6,7 @@ import { wordSignature, matchSignature, packSig } from './core/signature.js';
 import { groupMatches, toPayload, isSure } from './core/assemble.js';
 import { unpackGray } from './core/detect.js';
 import { pickSide, majoritySide } from './core/side.js';
+import { buildMeta } from './core/meta.js';
 import { grab, seek, thumb } from './sources/frames.js';
 import * as YT from './sources/youtube.js';
 import * as TW from './sources/twitch.js';
@@ -31,6 +32,10 @@ const withSide = (g, side) => ({ ...g, side, players: g.both[side], us: g.pcts[s
 async function run() {
   const isYT = location.hostname.includes('youtube'), source = isYT ? 'youtube' : 'twitch';
   const video = document.querySelector('video'), vid = isYT ? YT.videoId() : TW.videoId();
+  const videoTitle = document.title.replace(/\s*-\s*YouTube\s*$|\s*-\s*Twitch\s*$/i, '').replace(/^\(\d+\)\s*/, '').trim();
+  const publishDate = (document.querySelector('meta[itemprop="datePublished"], meta[itemprop="uploadDate"]') || {}).content?.slice(0, 10) || null;
+  // Les mix ne comptent jamais dans les stats : on ne les analyse pas.
+  if (/\bmix(te)?\b/i.test(videoTitle)) return toast('Mix : jamais compté dans les stats, rien à importer.');
   if (!video || !vid) throw new Error('aucune vidéo sur cette page');
   toast('Chargement des données…');
   const [data, learned, bundled] = await Promise.all([getData(), getLearned(), fetch(chrome.runtime.getURL('src/core/templates.json')).then(r => r.json())]);
@@ -66,11 +71,13 @@ async function run() {
     if (existing && existing.space) space = existing.space; // le match existe déjà dans Notion : son espace fait foi
     const ms = majoritySide(m.games.map(g => g.side));
     const games = space === 'Scouting' ? m.games : m.games.map(g => g.side || !ms ? g : withSide(g, ms));
-    return { ...m, games, space, matchId: existing ? existing.id : null, teamsKnown: !!existing || !!m.teams, format: m.games.length > 3 ? 'BO5' : 'BO3', source, vid };
+    const meta = existing ? null : buildMeta({ videoTitle, publishDate, space, firstSide: (games.find(g => g.side) || {}).side || 'top', data });
+    return { ...m, games, space, meta, matchId: existing ? existing.id : null, teamsKnown: !!existing || !!m.teams || !!(meta && meta.oppKnown), format: m.games.length > 3 ? 'BO5' : 'BO3', source, vid };
   });
-  const auto = matches.length && matches.every(m => isSure(m) && m.matchId && !m.pickban);
+  // Import direct si tout est sûr : match déjà dans Notion, ou nouveau match dont l'adversaire et la date sont connus (un seul match par VOD).
+  const auto = matches.length && matches.every(m => isSure(m) && !m.pickban && (m.matchId || (matches.length === 1 && m.meta && m.meta.oppKnown && m.meta.date)));
   if (auto) {
-    for (const m of matches) await importVod(toPayload(m, { space: m.space, source, vid, matchId: m.matchId }));
+    for (const m of matches) await importVod(toPayload(m, { space: m.space, source, vid, matchId: m.matchId, ...(m.meta || {}) }));
     return toast(`Importé automatiquement : ${matches.reduce((n, m) => n + m.games.length, 0)} maps dans ${matches.length} match(s).`);
   }
   openPanel({ matches, data, source, vid, onImport: async (edited, newLearned) => {

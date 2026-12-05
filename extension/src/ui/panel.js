@@ -33,8 +33,8 @@ export function openPanel({ matches, data, source, vid, onImport }) {
     S.space = sel([['Mystic', 'Mystic'], ['NYFFIN', 'NYFFIN'], ['Scouting', 'Scouting']], m.space, false);
     const opts = (data.matchs || []).filter(x => x.date).sort((a, b) => b.date.localeCompare(a.date)).map(x => [x.id, `${x.date} · ${x.title}`]);
     S.match = sel([['__new', '➕ Nouveau match'], ...opts], m.matchId || '__new', !m.matchId);
-    S.title = h('input', { placeholder: 'Titre du match', value: (m.teams || []).join(' vs. ') }); S.date = h('input', { type: 'date' }); S.compet = h('input', { placeholder: 'Compétition (ex. Challenger League)' });
-    S.teamA = sel(teams, null, true); S.teamB = sel(teams, null, true);
+    S.title = h('input', { placeholder: 'Titre du match', value: (m.meta && m.meta.title) || (m.teams || []).join(' vs. ') }); S.date = h('input', { type: 'date', value: (m.meta && m.meta.date) || '' }); S.compet = h('input', { placeholder: 'Compétition (ex. Challenger League)' });
+    S.teamA = sel(teams, m.meta && m.meta.teamA, !(m.meta && m.meta.teamA)); S.teamB = sel(teams, m.meta && m.meta.teamB, !(m.meta && m.meta.teamB));
     const box = h('div', { class: 'm' }, h('h3', {}, `Match ${mi + 1} · ${m.games.length} map(s)`),
       h('div', { class: 'row' }, 'Espace', S.space, 'Match', S.match), h('div', { class: 'row' }, S.title, S.date, S.compet, 'Équipe A (haut / gauche)', S.teamA, 'Équipe B', S.teamB));
     if (m.pickban) {

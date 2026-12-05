@@ -623,8 +623,10 @@ const PTS = {kill:50, assist:25};
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const scale = (v, [lo, hi]) => Math.round(clamp01((v - lo)/(hi - lo)) * 100);
 const axesOf = (o, R = RANGE) => { const n = o.n || 1; return [scale(o.kw/n, R.kills), scale(o.dw/n, R.deaths), scale(o.naw ? o.aw/o.naw : 0, R.assists), scale(o.ncw ? o.capw/o.ncw : 0, R.capture), scale(o.wc/n, R.wr)]; };
-/* Impact = 40 % winrate + 15 % kills + 15 % survie + 15 % assists + 15 % capture, sur les mêmes branches que l'araignée */
-const impactOfAxes = ax => Math.round(0.15*(ax[0] + ax[1] + ax[2] + ax[3]) + 0.4*ax[4]);
+/* Impact = 30 % kills, 20 % survie, 15 % assists, 15 % capture, 20 % victoires, sur les branches de l'araignée,
+   puis étiré autour de 50 (×1,2) pour que les écarts entre joueurs se voient. Les stats individuelles pèsent plus que le résultat d'équipe. */
+const IMPACT_W = [.30, .20, .15, .15, .20];
+const impactOfAxes = ax => Math.max(0, Math.min(99, Math.round(50 + (ax.reduce((t, v, i) => t + v*IMPACT_W[i], 0) - 50) * 1.2)));
 /* Niveau de l'adversaire (champ Division des fiches Adversaires, on prend son meilleur niveau) :
    coefficient appliqué à la victoire, au score, aux kills et assists de la game */
 const LEVELS = [['Div 5+', .55, ['Div5+']], ['Div 4', .65, ['Div4']], ['Div 3', .75, ['Div3']], ['Div 2', .85, ['Div2']], ['Div 1', 1, ['Div1']], ['TR', 1.1, ['Niveau TR']], ['Challenger', 1.3, ['Challenger', 'ECL', 'Alpha', 'Beta']], ['Pro', 1.5, ['EPL', 'Summit']]];
@@ -663,7 +665,7 @@ function compute() {
   for (let i = list.length - 1; i >= 0; i--) if (notPlayer(list[i].name)) list.splice(i, 1);
   list.forEach(p => {
     p.radar = axesOf(p, RADAR);
-    p.impact = impactOfAxes(axesOf(p));
+    p.impact = impactOfAxes(p.radar);
   });
   list.sort((a,b) => b.impact - a.impact);
   const maps = {};
@@ -733,7 +735,7 @@ function vJoueurs() {
       <div class="mono" style="font-size:30px;font-weight:700;color:var(--acc)">${top.impact}</div>
     </div></div>
     <div class="list" style="display:flex;flex-direction:column;gap:8px">${rows}</div>
-    <div class="sub">Impact = 40 % victoires (winrate pondéré), 15 % kills, 15 % survie, 15 % assists, 15 % capture (les branches de l'araignée). Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
+    <div class="sub">Impact = 30 % kills, 20 % survie, 15 % assists, 15 % capture, 20 % victoires (les branches de l'araignée), étiré pour faire ressortir les écarts. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
     ${vMapStrip()}
     <h2>${claw()}Comparer</h2>
     <div class="pills">${pills}</div>
@@ -983,7 +985,7 @@ function mapAnalysis() {
     const ps = players.filter(p => p.maps[m]).map(p => { const v = p.maps[m]; return {name:p.name, n:v.n, w:v.w, avg:v.ns ? v.sc/v.ns : 0, kda:(v.k + (v.a || 0))/(v.d || 1), adj:{wr:v.wc/v.n, avg:v.ns ? v.scc/v.ns : 0, kda:v.kac/(v.d || 1), apm:v.na ? v.ac/v.na : 0}}; });
     /* Note par map : même formule que l'impact, calculée uniquement sur les games de la map (aucun lissage).
        Peu de games = note peu fiable, signalée par le point « · » et la bordure pointillée. */
-    ps.forEach(x => x.score = impactOfAxes(axesOf(p0[x.name].maps[m])));
+    ps.forEach(x => x.score = impactOfAxes(axesOf(p0[x.name].maps[m], RADAR)));
     ps.sort((a,b) => b.score - a.score);
     /* compo : les 4 meilleurs scores sur la map ; s'il en manque, on complète avec les meilleurs impacts globaux */
     let best = ps.slice(0, 4);
