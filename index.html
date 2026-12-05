@@ -876,8 +876,9 @@ function vMatchs() {
   const by = {};
   TG().forEach(g => { const k = g.matchId || g.match; (by[k] = by[k] || {key:k, title:g.match, date:g.date, m:mById[g.matchId], games:[]}).games.push(g); });
   const groups = Object.values(by).sort((a,b) => String(b.date || '').localeCompare(String(a.date || '')));
-  if (!groups.length) return `<h1>${claw()}Matchs</h1><div class="empty">Aucun match cette saison.</div>`;
-  return `<h1>${claw()}Matchs</h1><div class="sub">Touche un match pour voir ses maps.</div>` + groups.map(gr => {
+  const head = `<h1>${claw()}Matchs</h1><div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:16px 0 6px">${seasonSeg()}<span>Depuis le ${frDate(statsFrom())} · ${groups.length} match${groups.length > 1 ? 's' : ''}</span></div>`;
+  if (!groups.length) return head + `<div class="empty">Aucun match sur cette période.</div>`;
+  return head + `<div class="sub">Touche un match pour voir ses maps.</div>` + groups.map(gr => {
     const gs = gr.games.sort((a,b) => a.num - b.num);
     const w = gs.filter(g => g.win).length, open = openMatch.has(gr.key);
     const yt = ytClean((gr.m && gr.m.vod) || (gs.find(g => g.vod) || {}).vod);
