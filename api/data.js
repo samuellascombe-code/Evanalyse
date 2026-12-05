@@ -99,6 +99,7 @@ async function fromNotion(token, auth) {
 }
 
 module.exports = async (req, res) => {
+  if (require('./_cors')(req, res)) return;
   res.setHeader('Cache-Control', 'no-store'); res.setHeader('Content-Type', 'application/json; charset=utf-8');
   const auth = authOf(req);
   if (!auth) { res.statusCode = 401; return res.end(JSON.stringify({ error: 'code' })); }
