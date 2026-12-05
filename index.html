@@ -460,7 +460,14 @@ const SNAP = (() => {
 
 let data = {players:[], games:[], stats:[], axes:[]}, live = false, team = 'mystic', compare = [];
 /* ---------- Données : API Vercel protégée par code (remplace le connecteur Notion de l'artefact) ---------- */
-let code = ''; try { code = localStorage.getItem('evanalyse-code') || ''; } catch {}
+/* Code mémorisé : localStorage + cookie d'un an en secours (si le navigateur vide l'un des deux, l'autre le restaure) */
+const CK = 'evanalyse-code';
+const readCookie = () => { const m = document.cookie.match(/(?:^|; )evanalyse-code=([^;]*)/); return m ? decodeURIComponent(m[1]) : ''; };
+const saveCode = c => { try { localStorage.setItem(CK, c); } catch {} document.cookie = CK + '=' + encodeURIComponent(c) + '; max-age=31536000; path=/; SameSite=Lax; Secure'; };
+const forgetCode = () => { try { localStorage.removeItem(CK); } catch {} document.cookie = CK + '=; max-age=0; path=/'; };
+let code = ''; try { code = localStorage.getItem(CK) || ''; } catch {}
+if (!code) code = readCookie();
+if (code) saveCode(code);
 const mcp = {callTool: async (server, tool, args) => {
   const r = await fetch('/api/notion', {method:'POST', headers:{'x-access-code':code, 'Content-Type':'application/json'}, body:JSON.stringify({tool, args})});
   const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || ('serveur ' + r.status)); return {payload:j};
@@ -557,7 +564,7 @@ async function loadNotion() {
   setStatus('Chargement…', false);
   try {
     const r = await fetch('/api/data', {headers:{'x-access-code':code}});
-    if (r.status === 401) { code = ''; try { localStorage.removeItem('evanalyse-code'); } catch {} setStatus('Code incorrect', false); render(); return; }
+    if (r.status === 401) { code = ''; forgetCode(); setStatus('Code incorrect', false); render(); return; }
     const d = await r.json();
     data = d; live = d.source === 'notion';
     AUTH = d.auth || null;
@@ -1113,7 +1120,7 @@ function updateMe() {
 document.getElementById('menuBtn').onclick = () => openMenu(true);
 sheet.addEventListener('click', e => {
   const t = e.target.closest('[data-close],[data-me],[data-team],#coachSw,#refreshM,#logout'); if (!t) return;
-  if (t.id === 'logout') { code = ''; AUTH = null; try { localStorage.removeItem('evanalyse-code'); } catch {} data = {players:[], games:[], stats:[], axes:[]}; openMenu(false); setStatus('Déconnecté', false); render(); return; }
+  if (t.id === 'logout') { code = ''; AUTH = null; forgetCode(); data = {players:[], games:[], stats:[], axes:[]}; openMenu(false); setStatus('Déconnecté', false); render(); return; }
   if (t.dataset.me) { prefs.me = t.dataset.me; compare = []; savePrefs(); updateMe(); render(); panel.innerHTML = vMenu(); return; }
   if (t.dataset.team) { compare = []; setTeam(t.dataset.team); panel.innerHTML = vMenu(); return; }
   if (t.id === 'coachSw') { prefs.coach = !prefs.coach; savePrefs(); render(); panel.innerHTML = vMenu(); return; }
@@ -1182,7 +1189,7 @@ view.addEventListener('change', e => {
 });
 view.addEventListener('submit', e => {
   if (e.target.id !== 'login') return; e.preventDefault();
-  code = document.getElementById('codeIn').value.trim().toUpperCase(); try { localStorage.setItem('evanalyse-code', code); } catch {}
+  code = document.getElementById('codeIn').value.trim().toUpperCase(); saveCode(code);
   loadNotion();
 });
 window.addEventListener('hashchange', () => { render(); window.scrollTo(0, 0); });
