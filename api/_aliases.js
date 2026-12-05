@@ -5,7 +5,7 @@ module.exports = players => {
   for (const p of players) {
     const pseudo = plain(p.properties['Pseudo']); if (!pseudo) continue;
     out[pseudo.toUpperCase()] = pseudo;
-    plain(p.properties['Surnoms']).split(',').map(s => s.trim().toUpperCase()).filter(Boolean).forEach(s => { out[s] = pseudo; });
+    [plain(p.properties['Surnoms']), plain(p.properties['Pseudo en jeu'])].join(',').split(',').map(s => s.trim().toUpperCase()).filter(Boolean).forEach(s => { out[s] = pseudo; });
   }
   return out;
 };

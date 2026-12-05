@@ -8,3 +8,7 @@ test('aliasesOf : pseudo et surnoms (séparés par des virgules) en majuscules �
   assert.deepEqual(aliasesOf([P('Nelkaa', 'CHEVALIERNOIR'), P('Ipy', 'FAZEXIPY, dvgxipy'), P('Elite', '')]),
     { NELKAA: 'Nelkaa', CHEVALIERNOIR: 'Nelkaa', IPY: 'Ipy', FAZEXIPY: 'Ipy', DVGXIPY: 'Ipy', ELITE: 'Elite' });
 });
+test('aliasesOf inclut aussi la colonne « Pseudo en jeu »', () => {
+  const p = P('Readz', ''); p.properties['Pseudo en jeu'] = { rich_text: [{ plain_text: 'DVGXREADZ' }] };
+  assert.equal(aliasesOf([p]).DVGXREADZ, 'Readz');
+});
