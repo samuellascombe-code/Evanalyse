@@ -76,11 +76,11 @@ module.exports = async (req, res) => {
       return res.end(JSON.stringify({ pages }));
     }
     if (tool === 'import-game') {
-      /* Saisie d'une game NYFFIN lue sur une VOD : la game (base Games, reliée au match) + une ligne de stats par joueur. Coach NYFFIN uniquement. */
-      if (!auth.coach.includes('nyffin')) { res.statusCode = 403; return res.end('{"error":"réservé aux coachs NYFFIN"}'); }
-      const { match, title, vod, n, map, us, them, t, p = {} } = args;
-      const GAMES = '42a698f8-388f-8138-8758-000b600721c4', STATS = '42a698f8-388f-81f8-a5c8-000b57273da6';
-      const pl = await fetch(`https://api.notion.com/v1/data_sources/${PLAYERS.nyffin}/query`, { method: 'POST', headers: H, body: JSON.stringify({ page_size: 100 }) }).then(r => r.json());
+      /* Saisie d'une game lue sur une VOD : la game (base Games, reliée au match) + une ligne de stats par joueur. Coach de l'équipe uniquement. */
+      const { match, title, vod, n, map, us, them, t, p = {}, team: tm = 'nyffin' } = args;
+      if (!PLAYERS[tm] || !auth.coach.includes(tm)) { res.statusCode = 403; return res.end('{"error":"réservé aux coachs de l\'équipe"}'); }
+      const GAMES = '42a698f8-388f-8138-8758-000b600721c4', STATS = tm === 'mystic' ? '42a698f8-388f-81ad-b524-000b7343bba4' : '42a698f8-388f-81f8-a5c8-000b57273da6';
+      const pl = await fetch(`https://api.notion.com/v1/data_sources/${PLAYERS[tm]}/query`, { method: 'POST', headers: H, body: JSON.stringify({ page_size: 100 }) }).then(r => r.json());
       const pid = {}; (pl.results || []).forEach(x => pid[plain(x.properties['Pseudo'])] = x.id);
       const miss = Object.keys(p).filter(k => !pid[k]); if (miss.length) throw new Error('joueur inconnu : ' + miss.join(', '));
       const txt = v => [{ text: { content: String(v) } }];
