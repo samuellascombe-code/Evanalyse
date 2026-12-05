@@ -160,7 +160,7 @@ textarea.inp{width:100%;resize:vertical}
 .msn{font-size:11px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msw{font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;line-height:1.1}
 .msg{font-size:10px;color:var(--mute);line-height:1}
-.mapgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;grid-auto-flow:row dense}
+.mapgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .mcard{position:relative;padding:0;overflow:hidden;display:flex;flex-direction:column}
 .mcard .mhead{all:unset;cursor:pointer;display:block}
 .mcard .mhead:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
@@ -938,7 +938,7 @@ function vMatchs() {
 }
 /* Maps : forces / faiblesses + compo conseillée par map (fiable quand chacun des 4 a 5 games sur la map) */
 const MIN_MAP_GAMES = 5;
-let openMap = '';
+let openMap = '', mapCols = 4;
 /* Animation FLIP des cartes de maps : on mémorise la place de chaque carte, on redessine, puis chaque carte part de son
    ancienne place. Celle qui s'ouvre se déplie (clip), celle qui se ferme se rétracte, les autres glissent là où elles sont poussées. */
 /* Met à jour seulement les cartes qui s'ouvrent ou se ferment, sans redessiner la page (pas de flash d'images, rien d'autre ne bouge) */
@@ -955,25 +955,20 @@ function patchMaps() {
     el.querySelector('.mbody')?.remove();
     const nb = n.querySelector('.mbody'); if (nb) el.appendChild(nb);
   });
+  const grid = document.querySelector('.mapgrid'), cur = new Map([...grid.querySelectorAll('.mcard')].map(el => [key(el), el]));
+  fresh.forEach((_, k) => { const el = cur.get(k); if (el) grid.appendChild(el); });
 }
 function flipMaps(change) {
   const key = el => el.querySelector('[data-mapopen]').dataset.mapopen;
   const before = new Map(); document.querySelectorAll('.mcard').forEach(el => before.set(key(el), el.getBoundingClientRect()));
   change();
   if (!before.size || matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate) return;
-  const ease = 'cubic-bezier(.2,.8,.2,1)', dur = 440;
-  document.querySelectorAll('.mcard').forEach((el, i) => {
+  const ease = 'cubic-bezier(.25,.1,.25,1)', dur = 240;
+  document.querySelectorAll('.mcard').forEach(el => {
     const a = before.get(key(el)); if (!a) return;
-    const b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top;
-    if (b.width * b.height > a.width * a.height * 1.2) {
-      el.animate([{transform: `translate(${dx}px,${dy}px)`, clipPath: `inset(0 ${Math.max(0, b.width - a.width)}px ${Math.max(0, b.height - a.height)}px 0 round 10px)`}, {transform: 'none', clipPath: 'inset(0 0 0 0 round 10px)'}], {duration: dur, easing: ease});
-      const body = el.querySelector('.mbody'); if (body) body.animate([{opacity: 0, transform: 'translateY(8px)'}, {opacity: 1, transform: 'none'}], {duration: 320, delay: 160, easing: ease, fill: 'backwards'});
-    } else if (a.width * a.height > b.width * b.height * 1.2) {
-      el.style.zIndex = 2;
-      el.animate([{transformOrigin: '0 0', transform: `translate(${dx}px,${dy}px) scale(${a.width / b.width},${a.height / b.height})`}, {transformOrigin: '0 0', transform: 'none'}], {duration: dur, easing: ease}).onfinish = () => { el.style.zIndex = ''; };
-    } else if (Math.abs(dx) > 1 || Math.abs(dy) > 1) {
-      el.animate([{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], {duration: dur, delay: Math.min(i, 8) * 12, easing: ease, fill: 'backwards'});
-    }
+    const b = el.getBoundingClientRect(), dx = a.left - b.left, dy = a.top - b.top, resized = Math.abs(a.width - b.width) > 2 || Math.abs(a.height - b.height) > 2;
+    if (resized) el.animate([{opacity: .4, transform: `translateY(${Math.sign(dy) * 6}px)`}, {opacity: 1, transform: 'none'}], {duration: dur, easing: ease});
+    else if (Math.abs(dx) > 1 || Math.abs(dy) > 1) el.animate([{transform: `translate(${dx}px,${dy}px)`}, {transform: 'none'}], {duration: dur, easing: ease});
   });
 }
 function combos(a, k) { const r = []; const go = (i, cur) => { if (cur.length === k) return r.push(cur); for (let j = i; j < a.length; j++) go(j+1, [...cur, a[j]]); }; go(0, []); return r; }
@@ -1047,7 +1042,10 @@ function vMaps() {
       <div><div class="mono" style="font-size:10px;color:var(--warn);margin-bottom:6px">À TRAVAILLER</div><div class="pills">${weak.map(x => chip(x, 'var(--warn)')).join('') || '<span class="sub">Aucune map sous 45 % sur 3 games ou plus.</span>'}</div></div>
       ${thin.length || rest.length ? `<div class="sub">Pas assez joué (moins de 3 games) : ${thin.map(x => esc(x.m)).join(', ') || '—'}${rest.length ? ` · Jamais jouées : ${rest.map(x => esc(x.m)).join(', ')}` : ''}</div>` : ''}
     </div>
-    <div class="mapgrid">${[...played, ...rest].map(card).join('')}</div>`;
+    <div class="mapgrid">${(() => { const L = [...played, ...rest], i = L.findIndex(x => x.m === openMap);
+      /* La map ouverte prend toute la largeur au début de SA rangée ; les autres cartes de la rangée passent juste en dessous */
+      if (i > 0) { const start = i - i % mapCols; L.splice(start, 0, ...L.splice(i, 1)); }
+      return L.map(card).join(''); })()}</div>`;
 }
 /* ---------- Préparations de pick & ban (base Notion « Préparations pick & ban ») ---------- */
 let selPlan = {}; try { selPlan = JSON.parse(localStorage.getItem('evanalyse-plan') || '{}'); } catch {}
@@ -1295,7 +1293,7 @@ view.addEventListener('click', e => {
   if (b.id === 'npCancel') { planUI.adding = false; render(); return; }
   if (b.id === 'npCreate') { createPlan(); return; }
   if (b.id === 'plPub') { const P = curPlan(); if (P) { const on = !P.pub; queuePlanSave(P, {pub: on, pubDate: on ? new Date().toISOString() : null}); render(); } return; }
-  if (b.dataset.mapopen) { const k = b.dataset.mapopen; flipMaps(() => { openMap = openMap === k ? '' : k; patchMaps(); }); if (openMap) setTimeout(() => { const el = document.querySelector('.mcard.open'); if (el) el.scrollIntoView({block:'nearest', behavior:'smooth'}); }, 0); return; }
+  if (b.dataset.mapopen) { const k = b.dataset.mapopen; const g = b.closest('.mapgrid'); if (g) mapCols = getComputedStyle(g).gridTemplateColumns.split(' ').length || 4; flipMaps(() => { openMap = openMap === k ? '' : k; patchMaps(); }); if (openMap) setTimeout(() => { const el = document.querySelector('.mcard.open'); if (el) el.scrollIntoView({block:'nearest', behavior:'smooth'}); }, 0); return; }
   if (b.dataset.mopen) { const k = b.dataset.mopen; openMatch.has(k) ? openMatch.delete(k) : openMatch.add(k); render(); return; }
   if (b.dataset.cmp) { const n = b.dataset.cmp; if (compare.includes(n)) { if (compare.length > 1) compare = compare.filter(x => x !== n); } else compare = [...compare.slice(-(MAX_CMP - 1)), n]; render(); return; }
   if (b.dataset.pbfirst || b.dataset.pbcolor) { const P = curPlan(), K = P ? P.id : '_'; const m = (pb.metas || (pb.metas = {}))[K] || (pb.metas[K] = {first:'us', color:'blue'});
