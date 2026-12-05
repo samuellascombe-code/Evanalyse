@@ -588,7 +588,8 @@ function setStatus(t, ok) { document.getElementById('statusTxt').textContent = t
 /* ---------- Calculs ---------- */
 /* Échelle FIXE de la scène, commune à Mystic et NYFFIN : chaque branche va du bas au haut de ce qu'on observe en compétition.
    Toutes les valeurs sont pondérées par le niveau de l'adversaire (kills, assists, capture et victoires × coef ; morts ÷ coef). */
-const RANGE = {kills:[3, 15], deaths:[10, 3], assists:[1.5, 6], capture:[50, 320], wr:[0.2, 1.2]};
+/* 100 = haut de la scène ; ~50 = joueur moyen de la scène (toutes divisions). Calibré pour Mystic ~80-90 au mieux, NYFFIN ~60-70. */
+const RANGE = {kills:[-3, 14], deaths:[13, 2.5], assists:[-1.5, 5.8], capture:[-100, 310], wr:[-0.5, 1.2]};
 /* Capture = score − 50 par kill − 25 par assist (barème EVA) : ce que le joueur a marqué sur les points */
 const PTS = {kill:50, assist:25};
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -598,7 +599,7 @@ const axesOf = o => { const n = o.n || 1; return [scale(o.kw/n, RANGE.kills), sc
 const impactOfAxes = ax => Math.round(0.15*(ax[0] + ax[1] + ax[2] + ax[3]) + 0.4*ax[4]);
 /* Niveau de l'adversaire (champ Division des fiches Adversaires, on prend son meilleur niveau) :
    coefficient appliqué à la victoire, au score, aux kills et assists de la game */
-const LEVELS = [['Div 5+', .4, ['Div5+']], ['Div 4', .5, ['Div4']], ['Div 3', .6, ['Div3']], ['Div 2', .7, ['Div2']], ['Div 1', .85, ['Div1']], ['TR', 1.1, ['Niveau TR']], ['Challenger', 1.4, ['Challenger', 'ECL', 'Alpha', 'Beta']], ['Pro', 1.7, ['EPL', 'Summit']]];
+const LEVELS = [['Div 5+', .55, ['Div5+']], ['Div 4', .65, ['Div4']], ['Div 3', .75, ['Div3']], ['Div 2', .85, ['Div2']], ['Div 1', 1, ['Div1']], ['TR', 1.1, ['Niveau TR']], ['Challenger', 1.3, ['Challenger', 'ECL', 'Alpha', 'Beta']], ['Pro', 1.5, ['EPL', 'Summit']]];
 const LVL = {}; LEVELS.forEach(([, c, tags]) => tags.forEach(t => LVL[t] = c));
 function oppCoef(g, mById) {
   const m = mById[g.matchId]; if (!m) return 1;
@@ -707,7 +708,7 @@ function vJoueurs() {
     <div class="pills">${pills}</div>
     <div class="duo"><div class="card">${radarSVG(sel.map(p => ({v:p.radar, c:colorOf(p.name)})))}</div>
     <div class="card"><table><tr><th>Sur 100</th>${sel.map(p => `<th style="color:${colorOf(p.name)}">${esc(p.name)}</th>`).join('')}</tr>${table}</table>
-    <div class="sub" style="margin-top:8px">Échelle fixe de la scène, pondérée par le niveau adverse : kills de ${RANGE.kills[0]} à ${RANGE.kills[1]}, morts de ${RANGE.deaths[0]} à ${RANGE.deaths[1]}, assists de ${RANGE.assists[0]} à ${RANGE.assists[1]}, capture de ${RANGE.capture[0]} à ${RANGE.capture[1]} points par game ; winrate pondéré de ${RANGE.wr[0]*100} à ${RANGE.wr[1]*100} %.</div></div></div>`;
+    <div class="sub" style="margin-top:8px">Échelle fixe de la scène, pondérée par le niveau adverse : 100 = le haut de la scène (${RANGE.kills[1]} kills, ${RANGE.deaths[1]} morts, ${RANGE.assists[1]} assists, ${RANGE.capture[1]} points de capture par game, winrate pondéré ${RANGE.wr[1]*100} %) ; 50 ≈ un joueur moyen, toutes divisions confondues.</div></div></div>`;
 }
 function vJoueur(name) {
   const {players} = compute();
