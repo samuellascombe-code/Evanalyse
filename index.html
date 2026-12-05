@@ -623,9 +623,9 @@ const PTS = {kill:50, assist:25};
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const scale = (v, [lo, hi]) => Math.round(clamp01((v - lo)/(hi - lo)) * 100);
 const axesOf = (o, R = RANGE) => { const n = o.n || 1; return [scale(o.kw/n, R.kills), scale(o.dw/n, R.deaths), scale(o.naw ? o.aw/o.naw : 0, R.assists), scale(o.ncw ? o.capw/o.ncw : 0, R.capture), scale(o.wc/n, R.wr)]; };
-/* Impact = 20 % kills, 15 % survie, 15 % assists, 20 % capture, 30 % victoires (le winrate reflète le lead et l'espace gagné), sur les branches de l'araignée,
+/* Impact = 20 % kills, 15 % survie, 15 % assists, 10 % capture, 40 % victoires (le winrate reflète le lead et l'espace gagné), sur les branches de l'araignée,
    puis étiré autour de 50 (×1,2) pour que les écarts entre joueurs se voient. Les stats individuelles pèsent plus que le résultat d'équipe. */
-const IMPACT_W = [.20, .15, .15, .20, .30];
+const IMPACT_W = [.20, .15, .15, .10, .40];
 /* Au-dessus de 80 la note monte deux fois moins vite et plafonne à 90 : on garde une marge de progression même pour Mystic */
 const impactOfAxes = ax => { const v = 50 + (ax.reduce((t, x, i) => t + x*IMPACT_W[i], 0) - 50) * 1.2; return Math.max(0, Math.round(Math.min(90, v > 80 ? 80 + (v - 80) * .5 : v))); };
 /* Niveau de l'adversaire (champ Division des fiches Adversaires, on prend son meilleur niveau) :
@@ -736,7 +736,7 @@ function vJoueurs() {
       <div class="mono" style="font-size:30px;font-weight:700;color:var(--acc)">${top.impact}</div>
     </div></div>
     <div class="list" style="display:flex;flex-direction:column;gap:8px">${rows}</div>
-    <div class="sub">Impact = 30 % victoires, 20 % kills, 20 % capture, 15 % survie, 15 % assists (les branches de l'araignée), étiré pour faire ressortir les écarts. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
+    <div class="sub">Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture (les branches de l'araignée), étiré pour faire ressortir les écarts. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
     ${vMapStrip()}
     <h2>${claw()}Comparer</h2>
     <div class="pills">${pills}</div>
