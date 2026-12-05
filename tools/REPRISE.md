@@ -98,11 +98,9 @@ Tout l'historique depuis le 27/08 est importé (environ 200 games). Seul le rost
 
 Import en cours, de la VOD la plus récente à la plus ancienne. Détail dans `tools/journal-mystic.txt`.
 
-- Fait : 18 VOD, de PSR 14/10 jusqu'à G2 25/08.
-- Reste à faire :
-  - MCT vs. OG 12/08 (`Ci2_5iSOPfc`, match 3bb698f8388f80809867f0d568108bca) ;
-  - MTC vs. WTX 29/07 (`-uj2c4SwHbE`, match 3ad698f8388f8048a1e5c4846fedc4cd).
-- Warthox 11/11 : lu mais pas importé (données dans le journal). JETONFORTNITE = Ziter, FAZEXIPY = Ipy sans doute ; demander à Zer0 qui sont CHEVALIERNOIR et BUISSONAUCHOMAGE.
+- Fait : toutes les VOD de scrims depuis le 23/07 (21 VOD, de WTX 29/07 à Warthox 11/11).
+- MCT vs. OG 12/08 : VOD indisponible sur YouTube (Ci2_5iSOPfc), demander un autre lien.
+- Pseudos fun (Warthox 11/11) : BUISSONAUCHOMAGE = Elite, CHEVALIERNOIR = Nelkaa, JETONFORTNITE = Ziter, FAZEXIPY = Ipy.
 - Non traitées, VOD de diffusion :
   - Summit 2 du 27/09 : GLC, INES, LYC, V.Supra ;
   - Summit 3 Shifters du 25/10 ;
