@@ -258,7 +258,10 @@ const SEASON_FROM = '2026-12-01';
 let duelFrom = 'meta';
 const teamFrom = () => duelFrom === 'season' ? SEASON_FROM : DRAFT_FROM;
 const periodSeg = () => `<span class="seg" role="group" aria-label="Période">${[['meta','Depuis le ' + frDate(DRAFT_FROM)],['season','Depuis le ' + frDate(SEASON_FROM)]].map(([k, l]) => `<button class="btn" data-duel="${k}" aria-pressed="${duelFrom === k}">${l}</button>`).join('')}</span>`;
-const statsFrom = () => STATS_FROM_BY[team];
+/* Stats joueurs : nouvelle saison (01/12) par défaut ; switch pour revoir tout depuis la meta du 23/07 */
+let seasonMode = 'new';
+const statsFrom = () => seasonMode === 'new' ? SEASON_FROM : DRAFT_FROM;
+const seasonSeg = () => `<span class="seg" role="group" aria-label="Saison">${[['new','Nouvelle saison'],['old','Depuis le ' + frDate(DRAFT_FROM)]].map(([k, l]) => `<button class="btn" data-season="${k}" aria-pressed="${seasonMode === k}">${l}</button>`).join('')}</span>`;
 const frDate = d => d.split('-').reverse().join('/');
 const TG = () => data.games.filter(g => (g.space || 'Mystic') === SPACE[team] && (!g.date || g.date >= statsFrom()));
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]/g, '');
@@ -677,7 +680,7 @@ function vJoueurs() {
   const table = AX.map((a,i) => { const vs = sel.map(p => p.radar[i]); const m = Math.max(...vs);
     return `<tr><td>${a}</td>${sel.map((p,j) => `<td class="num" style="${vs[j]===m&&sel.length>1?`color:${colorOf(sel[j].name)};font-weight:700`:''}">${p.radar[i]}</td>`).join('')}</tr>`; }).join('');
   return `
-    <div><h1>${claw()}Joueurs</h1><div class="sub">Saison depuis le ${frDate(statsFrom())} · ${TG().length} games · ${live?'Notion':'données du 02/12'}</div></div>
+    <div><h1>${claw()}Joueurs</h1><div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px">${seasonSeg()}<span>Depuis le ${frDate(statsFrom())} · ${TG().length} games · ${live?'Notion':'données du 02/12'}</span></div></div>
     <div class="cut"><div style="display:flex;align-items:center;gap:14px">
       <img class="av" src="${photo(top.name)}" alt="" style="width:58px;height:58px;border-width:2px;box-shadow:0 0 22px color-mix(in srgb,var(--acc) 45%,transparent)">
       <div style="flex:1"><div class="mono" style="font-size:10px;color:var(--acc)">MEILLEUR SCORE D'IMPACT</div>
@@ -952,7 +955,7 @@ function vMaps() {
     </div>`;
   };
   return `<h1>${claw()}Maps</h1>
-    <div class="sub">Depuis le ${frDate(statsFrom())}. Une map est fiable quand chaque joueur de la compo y a joué au moins ${MIN_MAP_GAMES} games avec l'équipe.</div>
+    <div class="sub" style="margin-bottom:6px">${seasonSeg()}</div><div class="sub">Depuis le ${frDate(statsFrom())}. Une map est fiable quand chaque joueur de la compo y a joué au moins ${MIN_MAP_GAMES} games avec l'équipe.</div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <div><div class="mono" style="font-size:10px;color:var(--acc);margin-bottom:6px">NOS FORCES</div><div class="pills">${strong.map(x => chip(x, 'var(--acc)')).join('') || '<span class="sub">Pas encore de map à 60 % sur 3 games ou plus.</span>'}</div></div>
       <div><div class="mono" style="font-size:10px;color:var(--warn);margin-bottom:6px">À TRAVAILLER</div><div class="pills">${weak.map(x => chip(x, 'var(--warn)')).join('') || '<span class="sub">Aucune map sous 45 % sur 3 games ou plus.</span>'}</div></div>
@@ -1142,6 +1145,7 @@ view.addEventListener('contextmenu', e => { if (e.target.closest('[data-hold]'))
 view.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.fmt) { const P = curPlan(); if (P && P.format !== b.dataset.fmt) { queuePlanSave(P, {format: b.dataset.fmt}); render(); } return; }
+  if (b.dataset.season) { seasonMode = b.dataset.season; render(); return; }
   if (b.dataset.duel) { duelFrom = b.dataset.duel; render(); return; }
   if (b.dataset.axadd) { axUI.add = b.dataset.axadd; axUI.edit = ''; axUI.err = ''; render(); return; }
   if (b.dataset.axedit) { axUI.edit = b.dataset.axedit; axUI.add = ''; axUI.err = ''; render(); return; }
