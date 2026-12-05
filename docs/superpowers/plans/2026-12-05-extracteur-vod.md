@@ -20,7 +20,7 @@
 
 - Zéro IA, zéro API payante, zéro serveur nouveau. Tout tourne dans Chrome chez Zer0 ; seul l'import passe par https://evanalyse-zeta.vercel.app.
 - Le code coach est saisi dans les options et rangé dans `chrome.storage.local`. Il n'est jamais écrit dans le dépôt, les tests ou les fixtures.
-- Rien n'est envoyé à Notion sans un clic « Importer » sur l'écran de validation.
+- Import automatique seulement si tout est sûr (confiance ≥ 0,9 partout, tout reconnu, nombre de maps cohérent) ; sinon, l'écran de validation s'ouvre et rien ne part sans le clic « Importer ».
 - Pas de devinette silencieuse : un pseudo, une équipe ou une map non reconnus restent « inconnu » jusqu'au choix de Zer0.
 - Vocabulaire : « pick & ban » (jamais « veto »), « Mystic » (pas « MTC »), pseudos sans tag d'équipe.
 - Propriétés Notion existantes de la base Matchs :
@@ -255,6 +255,7 @@ C'est une tâche dans le navigateur intégré. Elle produit les données de test
   - `extension/options.html` et `extension/options.js` : URL de l'API et code coach ;
   - `extension/README.md` : installation en 5 lignes.
 
+- [ ] `isSure(match) -> boolean` dans `extension/src/core/assemble.js`, testé dans `tests/core/assemble.test.mjs` : vrai sur une game parfaite, faux si une confiance est sous 0,9, si un nom est inconnu ou si un BO3 a plus de 3 maps.
 - [ ] Vérification manuelle de bout en bout, une VOD par format :
   - scrim YouTube ;
   - Challenger League ;

@@ -37,7 +37,7 @@ L'objectif est zéro token Claude et zéro centime à l'usage. Le coût de const
 
 ## Ce qui serait un échec, même si l'outil marche techniquement
 
-- Un import qui écrit des données fausses sans que Zer0 l'ait vu. Rien ne part sans validation.
+- Un import qui écrit des données fausses sans que Zer0 l'ait vu. L'import automatique n'a lieu que si tout est sûr ; sinon, validation.
 - Une équipe ou un joueur deviné en silence. Si c'est ambigu, Zer0 choisit.
 - Des doublons dans Notion quand une même VOD est relancée.
 - Un outil qui demande plus de temps à Zer0 que la saisie manuelle.
@@ -106,6 +106,11 @@ Le favori de navigateur est écarté parce que YouTube le bloque (Trusted Types)
   - pour Mystic et NYFFIN, le tableau des stats joueurs, modifiable.
 - Chaque champ peu sûr est surligné.
 - Chaque ligne a une case à cocher. Un seul bouton « Importer ».
+- **Mode automatique (décision de Zer0 du 05/12, à 13 h 40)** : si tout est sûr, l'outil importe directement sans afficher la validation et montre seulement un résumé de ce qu'il a importé. « Tout est sûr » veut dire :
+  - chaque nombre a une confiance d'au moins 0,9 ;
+  - chaque pseudo, équipe et map est reconnu ;
+  - le nombre de maps de chaque match est cohérent avec son format.
+  Sinon, la validation s'ouvre avec les seuls points douteux surlignés.
 
 ### 4. Envoi dans Notion
 
