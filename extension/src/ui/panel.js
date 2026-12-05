@@ -43,10 +43,19 @@ export function openPanel({ matches, data, source, vid, onImport }) {
       box.append(h('h3', {}, 'Pick & ban (l’équipe A commence)'), h('div', { class: 'row' }, h('img', { class: 't', src: m.pickban.img || '', style: 'width:420px' }), h('div', {}, 'Format ', S.format, ...S.steps.map(([c, s, t]) => h('div', {}, `${c} (${t}) `, s)))));
     }
     S.games = m.games.map(g => {
-      const G = { g, on: h('input', { type: 'checkbox', checked: true }), map: sel(MAPS.map(x => [x, x]), g.map, !g.map), us: num(g.us), them: num(g.them) };
-      G.players = (g.players || []).map(p => ({ p, who: sel([...(roster[m.space] || []).map(x => [x, x])], p[0], !p[0]), v: [1, 2, 3, 4].map(j => num(p[j], p[5] && p[5].conf < 0.9)) }));
-      const ptab = G.players.length ? h('table', {}, ...G.players.map(P => h('tr', {}, h('td', {}, P.who), ...P.v.map(x => h('td', {}, x))))) : h('span', { class: 'sub' }, 'Scouting : maps seulement');
-      box.append(h('div', { class: 'row', style: 'margin-top:8px' }, G.on, h('a', { href: vodLink(source, vid, g.t), target: '_blank' }, h('img', { class: 't', src: g.img })), h('div', {}, G.map, ' Nous ', G.us, ' Eux ', G.them, ptab)));
+      const G = { g, on: h('input', { type: 'checkbox', checked: true }), map: sel(MAPS.map(x => [x, x]), g.map, !g.map), us: num(g.us), them: num(g.them), players: [] };
+      // « Notre ligne » : quelle ligne de l'écran de fin est la nôtre (haut / bas). Changer l'espace ou la ligne refait le tableau.
+      G.row = sel([['top', 'Notre ligne : haut'], ['bot', 'Notre ligne : bas']], g.side || 'top', !g.side);
+      const holder = h('div', {});
+      const draw = () => {
+        const space = S.space.value, rk = G.row.value || 'top', list = space === 'Scouting' ? [] : (g.both ? g.both[rk] : g.players || []);
+        if (g.pcts && space !== 'Scouting') { G.us.value = g.pcts[rk] ?? ''; G.them.value = g.pcts[rk === 'top' ? 'bot' : 'top'] ?? ''; }
+        G.players = list.map(p => ({ p, who: sel([...(roster[space] || []).map(x => [x, x])], p[0], !p[0]), v: [1, 2, 3, 4].map(j => num(p[j], p[5] && p[5].conf < 0.9)) }));
+        G.row.style.display = space === 'Scouting' || !g.both ? 'none' : '';
+        holder.replaceChildren(G.players.length ? h('table', {}, ...G.players.map(P => h('tr', {}, h('td', {}, P.who), ...P.v.map(x => h('td', {}, x))))) : h('span', { class: 'sub' }, 'Scouting : maps seulement'));
+      };
+      G.row.addEventListener('change', draw); S.space.addEventListener('change', draw); draw();
+      box.append(h('div', { class: 'row', style: 'margin-top:8px' }, G.on, h('a', { href: vodLink(source, vid, g.t), target: '_blank' }, h('img', { class: 't', src: g.img })), h('div', {}, G.map, ' Nous ', G.us, ' Eux ', G.them, ' ', G.row, holder)));
       return G;
     });
     root.append(box); ui.push(S);

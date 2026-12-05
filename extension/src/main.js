@@ -5,6 +5,7 @@ import { unpackTemplates } from './core/glyphs.js';
 import { wordSignature, matchSignature, packSig } from './core/signature.js';
 import { groupMatches, toPayload, isSure } from './core/assemble.js';
 import { unpackGray } from './core/detect.js';
+import { pickSide, majoritySide } from './core/side.js';
 import { grab, seek, thumb } from './sources/frames.js';
 import * as YT from './sources/youtube.js';
 import * as TW from './sources/twitch.js';
@@ -23,6 +24,9 @@ export function boot() {
   b.onclick = () => run().catch(e => toast('Erreur : ' + e.message, true));
   document.body.appendChild(b);
 }
+
+// Une map où personne n'est reconnu prend le côté majoritaire du match ; elle reste « pas sûre » (validation).
+const withSide = (g, side) => ({ ...g, side, players: g.both[side], us: g.pcts[side], them: g.pcts[side === 'top' ? 'bot' : 'top'], sure: false });
 
 async function run() {
   const isYT = location.hostname.includes('youtube'), source = isYT ? 'youtube' : 'twitch';
@@ -44,21 +48,25 @@ async function run() {
     if (!looksRead(rows.top, rows.bot)) continue; // plan caméra, pas un écran de fin
     const mapSig = wordSignature(crop(f, MAPRECT), true), map = matchSignature(mapSig, maps);
     for (const rk of ['top', 'bot']) rows[rk].players.forEach(p => { p.sig = wordSignature(crop(f, { x: Math.round(p.c - 115), y: ROWS[rk].name, w: 230, h: 36 })); p.who = matchSignature(p.sig, names); });
-    const ours = rk => rows[rk].players.filter(p => p.who.conf >= SURE && teamOf[p.who.label]).length;
-    const side = ours('top') >= 2 ? 'top' : ours('bot') >= 2 ? 'bot' : null, other = side === 'top' ? 'bot' : 'top';
-    const space = side ? teamOf[rows[side].players.find(p => p.who.conf >= SURE && teamOf[p.who.label]).who.label] : 'Scouting';
+    const side = pickSide({ top: rows.top.players.map(p => p.who), bot: rows.bot.players.map(p => p.who) }, l => !!teamOf[l]), other = side === 'top' ? 'bot' : 'top';
+    const space = side ? teamOf[rows[side].players.filter(p => teamOf[p.who.label]).sort((a, b) => b.who.conf - a.who.conf)[0].who.label] : 'Scouting';
     const tagSig = rk => wordSignature(crop(f, TAG[rk])), tagIds = ['top', 'bot'].map(rk => { const m = matchSignature(tagSig(rk), tags); return m.conf >= SURE ? m.label : null; });
     const S = side || 'top', O = side ? other : 'bot';
-    const players = side ? rows[side].players.map(p => [p.who.conf >= SURE ? p.who.label : null, p.score.value, p.k.value, p.d.value, p.a.value, p]) : null;
+    const rowPlayers = rk => rows[rk].players.map(p => [p.who.conf >= SURE && teamOf[p.who.label] ? p.who.label : null, p.score.value, p.k.value, p.d.value, p.a.value, p]);
+    const both = { top: rowPlayers('top'), bot: rowPlayers('bot') }, pcts = { top: rows.top.pct, bot: rows.bot.pct };
+    const players = side ? both[side] : null;
     const sure = map.conf >= SURE && rows[S].pct !== null && rows[O].pct !== null && (!players || players.every(p => p[0] && p.slice(1, 5).every(x => x !== null) && p[5].conf >= SURE));
-    items.push({ t, map: map.conf >= SURE ? map.label : null, mapSig, us: rows[S].pct, them: rows[O].pct, side, space, players, sure, tags: tagIds.every(Boolean) ? tagIds : null, tagSigs: ['top', 'bot'].map(tagSig), img: thumb(video) });
+    items.push({ both, pcts, t, map: map.conf >= SURE ? map.label : null, mapSig, us: rows[S].pct, them: rows[O].pct, side, space, players, sure, tags: tagIds.every(Boolean) ? tagIds : null, tagSigs: ['top', 'bot'].map(tagSig), img: thumb(video) });
   }
   for (const t of pbs) { await seek(video, t + 1, 500); items.push({ pickban: true, t, pb: { img: thumb(video, 960) } }); }
 
   const matches = groupMatches(items).map(m => {
-    const space = (m.games.find(g => g.space !== 'Scouting') || m.games[0]).space;
+    let space = (m.games.find(g => g.space !== 'Scouting') || m.games[0]).space;
     const existing = (data.matchs || []).find(x => String(x.vod || '').includes(vid) && (space === 'Scouting' || x.space === space));
-    return { ...m, space, matchId: existing ? existing.id : null, teamsKnown: !!existing || !!m.teams, format: m.games.length > 3 ? 'BO5' : 'BO3', source, vid };
+    if (existing && existing.space) space = existing.space; // le match existe déjà dans Notion : son espace fait foi
+    const ms = majoritySide(m.games.map(g => g.side));
+    const games = space === 'Scouting' ? m.games : m.games.map(g => g.side || !ms ? g : withSide(g, ms));
+    return { ...m, games, space, matchId: existing ? existing.id : null, teamsKnown: !!existing || !!m.teams, format: m.games.length > 3 ? 'BO5' : 'BO3', source, vid };
   });
   const auto = matches.length && matches.every(m => isSure(m) && m.matchId && !m.pickban);
   if (auto) {
