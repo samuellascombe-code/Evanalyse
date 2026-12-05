@@ -667,12 +667,14 @@ function compute() {
   list.forEach(p => {
     p.radar = axesOf(p, RADAR);
     p.impact = impactOfAxes(p.radar);
-    p.rawImpact = p.radar.reduce((t, x, i) => t + x*IMPACT_W[i], 0);
   });
-  /* Écart dans l'équipe : on ajoute l'écart à la moyenne de l'équipe (joueurs avec 5 games ou plus), pour que les plus
-     et les moins performants se distinguent même quand le niveau global est tassé près du plafond. */
-  const base = list.filter(p => p.n >= 5), mean = base.length ? base.reduce((t, p) => t + p.rawImpact, 0) / base.length : 0;
-  if (base.length > 1) list.forEach(p => { p.impact = Math.max(0, Math.min(90, Math.round(p.impact + (p.rawImpact - mean) * 1.2))); });
+  /* Écart dans l'équipe : si les joueurs (5 games ou plus) sont tassés sur moins de 10 points, on étire autour de leur moyenne
+     pour obtenir au moins 10 points entre le plus et le moins performant. Une équipe déjà étalée n'est pas touchée. Plafond 90. */
+  const base = list.filter(p => p.n >= 5);
+  if (base.length > 1) {
+    const vals = base.map(p => p.impact), lo = Math.min(...vals), hi = Math.max(...vals), mean = vals.reduce((t, v) => t + v, 0) / vals.length;
+    if (hi - lo > 0 && hi - lo < 10) list.forEach(p => { p.impact = Math.max(0, Math.min(90, Math.round(mean + (p.impact - mean) * 10 / (hi - lo)))); });
+  }
   list.sort((a,b) => b.impact - a.impact);
   const maps = {};
   TG().forEach(g => { const m = maps[g.map] || (maps[g.map] = {n:0, w:0}); m.n++; if (g.win) m.w++; });
@@ -741,7 +743,7 @@ function vJoueurs() {
       <div class="mono" style="font-size:30px;font-weight:700;color:var(--acc)">${top.impact}</div>
     </div></div>
     <div class="list" style="display:flex;flex-direction:column;gap:8px">${rows}</div>
-    <div class="sub">Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture (les branches de l'araignée), étiré pour faire ressortir les écarts, puis l'écart à la moyenne de l'équipe est accentué. Plafond à 90. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
+    <div class="sub">Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture (les branches de l'araignée), étiré pour faire ressortir les écarts, au moins 10 points d'écart dans l'équipe, plafond à 90. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
     ${vMapStrip()}
     <h2>${claw()}Comparer</h2>
     <div class="pills">${pills}</div>
