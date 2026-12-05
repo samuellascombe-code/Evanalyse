@@ -614,20 +614,22 @@ function setStatus(t, ok) { document.getElementById('statusTxt').textContent = t
 /* Échelle FIXE de la scène, commune à Mystic et NYFFIN : chaque branche va du bas au haut de ce qu'on observe en compétition.
    Toutes les valeurs sont pondérées par le niveau de l'adversaire (kills, assists, capture et victoires × coef ; morts ÷ coef). */
 /* 100 = haut de la scène ; ~50 = joueur moyen de la scène (toutes divisions). Calibré pour Mystic ~80-90 au mieux, NYFFIN ~60-70. */
-const RANGE = {kills:[-3, 14], deaths:[13, 2.5], assists:[-1.5, 5.8], capture:[-100, 310], wr:[-0.5, 1.2]};
+const RANGE = {kills:[-3, 14], deaths:[13, 2.5], assists:[-1.5, 5.8], capture:[-100, 310], wr:[-0.4, 1.1]};
 /* L'araignée a un plancher plus sévère que l'impact : même sommet, mais le centre est utilisé pour creuser les écarts entre joueurs */
 /* Calibrée pour que les meilleures stats de Mystic approchent 90 et celles de NYFFIN 70 (≈ 20 points d'écart) */
-const RADAR = {kills:[-1.5, 13.5], deaths:[13.3, 3.3], assists:[-2, 5.6], capture:[-20, 300], wr:[-0.3, 1.1]};
+const RADAR = {kills:[-1.5, 13.5], deaths:[13.3, 3.3], assists:[-2, 5.6], capture:[-20, 300], wr:[-0.4, 1.1]};
 /* Capture = score − 50 par kill − 25 par assist (barème EVA) : ce que le joueur a marqué sur les points */
 const PTS = {kill:50, assist:25};
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const scale = (v, [lo, hi]) => Math.round(clamp01((v - lo)/(hi - lo)) * 100);
-const axesOf = (o, R = RANGE) => { const n = o.n || 1; return [scale(o.kw/n, R.kills), scale(o.dw/n, R.deaths), scale(o.naw ? o.aw/o.naw : 0, R.assists), scale(o.ncw ? o.capw/o.ncw : 0, R.capture), scale(o.wc/n, R.wr)]; };
-/* Impact = 20 % kills, 15 % survie, 15 % assists, 10 % capture, 40 % victoires (le winrate reflète le lead et l'espace gagné), sur les branches de l'araignée,
-   puis étiré autour de 50 (×1,2) pour que les écarts entre joueurs se voient. Les stats individuelles pèsent plus que le résultat d'équipe. */
+const axesOf = (o, R = RANGE) => { const n = o.n || 1; return [scale(o.kw/n, R.kills), scale(o.dw/n, R.deaths), scale(o.naw ? o.aw/o.naw : 0, R.assists), scale(o.ncw ? o.capw/o.ncw : 0, R.capture), scale(o.vw/n, R.wr)]; };
+/* Victoires asymétriques selon le niveau adverse (coef c) : une victoire rapporte 0,5 + 0,5 × c (gagner contre une équipe faible
+   rapporte un peu, contre une forte beaucoup) ; une défaite coûte 0,8 / c − 0,4 (perdre contre une forte coûte peu, contre une faible très cher). */
+const VIC = (win, c) => win ? 0.5 + 0.5*c : -(0.8/c - 0.4);
+/* Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture, sur les branches de l'araignée.
+   Calibré pour que le meilleur joueur Mystic tourne autour de 90 et le meilleur NYFFIN autour de 70. */
 const IMPACT_W = [.20, .15, .15, .10, .40];
-/* Au-dessus de 80 la note monte deux fois moins vite et plafonne à 90 : on garde une marge de progression même pour Mystic */
-const impactOfAxes = ax => { const v = 50 + (ax.reduce((t, x, i) => t + x*IMPACT_W[i], 0) - 50) * 1.2; return Math.max(0, Math.round(Math.min(90, v > 80 ? 80 + (v - 80) * .5 : v))); };
+const impactOfAxes = ax => Math.max(0, Math.min(100, Math.round(90 + (ax.reduce((t, x, i) => t + x*IMPACT_W[i], 0) - 85.5) * 1.08)));
 /* Niveau de l'adversaire (champ Division des fiches Adversaires, on prend son meilleur niveau) :
    coefficient appliqué à la victoire, au score, aux kills et assists de la game */
 const LEVELS = [['Div 5+', .55, ['Div5+']], ['Div 4', .65, ['Div4']], ['Div 3', .75, ['Div3']], ['Div 2', .85, ['Div2']], ['Div 1', 1, ['Div1']], ['TR', 1.1, ['Niveau TR']], ['Challenger', 1.3, ['Challenger', 'ECL', 'Alpha', 'Beta']], ['Pro', 1.5, ['EPL', 'Summit']]];
@@ -645,13 +647,13 @@ function compute() {
   const P = {};
   /* acc : valeurs brutes (affichage, radar) + valeurs pondérées par le niveau adverse (suffixe c, pour l'impact) */
   const acc = (o, s, g, c) => {
-    o.n++; o.cn += c; if (g.win) { o.w++; o.wc += c; } o.k += s.k; o.d += s.d; o.kac += (s.k + (s.a || 0))*c;
+    o.n++; o.cn += c; if (g.win) { o.w++; o.wc += c; } o.vw += VIC(g.win, c); o.k += s.k; o.d += s.d; o.kac += (s.k + (s.a || 0))*c;
     if (s.score != null) { o.sc += s.score; o.scc += s.score*c; o.ns++; o.nsc += c; }
     if (s.a != null) { o.a += s.a; o.ac += s.a*c; o.na++; o.nac += c; o.aw += s.a*c; o.naw++; }
     o.kw += s.k*c; o.dw += s.d/c;
     if (s.score != null && s.a != null) { o.capw += Math.max(0, s.score - PTS.kill*s.k - PTS.assist*s.a)*c; o.ncw++; }
   };
-  const blank = () => ({n:0, cn:0, w:0, wc:0, k:0, d:0, a:0, ac:0, kac:0, sc:0, scc:0, ns:0, nsc:0, na:0, nac:0, kw:0, dw:0, aw:0, naw:0, capw:0, ncw:0});
+  const blank = () => ({n:0, cn:0, w:0, wc:0, k:0, d:0, a:0, ac:0, kac:0, sc:0, scc:0, ns:0, nsc:0, na:0, nac:0, kw:0, dw:0, aw:0, naw:0, capw:0, ncw:0, vw:0});
   data.stats.forEach(s => {
     const g = gm[s.game]; if (!g) return;
     const c = oppCoef(g, mById);
@@ -669,11 +671,11 @@ function compute() {
     p.impact = impactOfAxes(p.radar);
   });
   /* Écart dans l'équipe : si les joueurs (5 games ou plus) sont tassés sur moins de 10 points, on étire autour de leur moyenne
-     pour obtenir au moins 10 points entre le plus et le moins performant. Une équipe déjà étalée n'est pas touchée. Plafond 90. */
+     pour obtenir au moins 10 points entre le plus et le moins performant. Une équipe déjà étalée n'est pas touchée. */
   const base = list.filter(p => p.n >= 5);
   if (base.length > 1) {
     const vals = base.map(p => p.impact), lo = Math.min(...vals), hi = Math.max(...vals), mean = vals.reduce((t, v) => t + v, 0) / vals.length;
-    if (hi - lo > 0 && hi - lo < 10) list.forEach(p => { p.impact = Math.max(0, Math.min(90, Math.round(mean + (p.impact - mean) * 10 / (hi - lo)))); });
+    if (hi - lo > 0 && hi - lo < 10) list.forEach(p => { p.impact = Math.max(0, Math.min(100, Math.round(mean + (p.impact - mean) * 10 / (hi - lo)))); });
   }
   list.sort((a,b) => b.impact - a.impact);
   const maps = {};
@@ -713,7 +715,7 @@ function vJoueurs() {
   const {players} = compute();
   if (!players.length) return `<div class="empty">Aucune stat pour l'instant.</div>`;
   const top = players[0];
-  const rows = players.map((p,i) => `
+  const rows = players.slice(1).map((p,i0) => { const i = i0 + 1; return `
     <a class="row" href="#joueur-${esc(p.name)}" style="text-decoration:none">
       <span class="num" style="width:14px;color:var(--mute);font-size:12px">${i+1}</span>
       <img class="av" src="${photo(p.name)}" alt="">
@@ -723,7 +725,7 @@ function vJoueurs() {
       </span>
       <span class="chip ${tier(p.impact)}">${p.impact}</span>
       ${(() => { const w = workingOn(p.name); return w ? `<span class="pwork" title="${esc(w.title)}"><span class="mono">TRAVAILLE</span><span class="pwt">${esc(w.title)}</span></span>` : ''; })()}
-    </a>`).join('');
+    </a>`; }).join('');
   /* Comparateur : jusqu'à 5 joueurs ; par défaut les 5 meilleurs impacts de l'espace affiché */
   compare = compare.filter(n => players.some(p => p.name === n));
   /* Par défaut : le joueur connecté seul s'il a des stats ici, sinon les 5 meilleurs impacts */
@@ -743,13 +745,13 @@ function vJoueurs() {
       <div class="mono" style="font-size:30px;font-weight:700;color:var(--acc)">${top.impact}</div>
     </div></div>
     <div class="list" style="display:flex;flex-direction:column;gap:8px">${rows}</div>
-    <div class="sub">Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture (les branches de l'araignée), étiré pour faire ressortir les écarts, au moins 10 points d'écart dans l'équipe, plafond à 90. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
+    <div class="sub">Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture (les branches de l'araignée), avec au moins 10 points d'écart dans l'équipe. Victoires : gagner contre une équipe forte rapporte beaucoup, contre une faible un peu ; perdre contre une forte coûte peu, contre une faible très cher. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
     ${vMapStrip()}
     <h2>${claw()}Comparer</h2>
     <div class="pills">${pills}</div>
     <div class="duo"><div class="card">${radarSVG(sel.map(p => ({v:p.radar, c:colorOf(p.name)})))}</div>
     <div class="card"><table><tr><th>Sur 100</th>${sel.map(p => `<th style="color:${colorOf(p.name)}">${esc(p.name)}</th>`).join('')}</tr>${table}</table>
-    <div class="sub" style="margin-top:8px">Échelle fixe de la scène, pondérée par le niveau adverse : 100 = le haut de la scène (${RADAR.kills[1]} kills, ${RADAR.deaths[1]} morts, ${RADAR.assists[1]} assists, ${RADAR.capture[1]} points de capture par game, winrate pondéré ${Math.round(RADAR.wr[1]*100)} %). « Victoires » n'est pas un pourcentage : c'est le winrate pondéré par le niveau de l'adversaire, ramené sur 100 comme les autres branches (le WR affiché à côté du joueur, lui, est brut).</div></div></div>`;
+    <div class="sub" style="margin-top:8px">Échelle fixe de la scène, pondérée par le niveau adverse : 100 = le haut de la scène (${RADAR.kills[1]} kills, ${RADAR.deaths[1]} morts, ${RADAR.assists[1]} assists, ${RADAR.capture[1]} points de capture par game). « Victoires » n'est pas un pourcentage : chaque victoire et chaque défaite compte selon le niveau de l'adversaire, ramené sur 100 comme les autres branches (le WR affiché à côté du joueur, lui, est brut).</div></div></div>`;
 }
 function vJoueur(name) {
   const {players} = compute();
@@ -1161,7 +1163,7 @@ function vPickban() {
   const lab = e => (e.kind === 'ban' ? 'BAN ' : 'PICK ') + (e.side === 'us' ? US() : OPP);
   const line = (k, list, color) => { let used = 0; return list.map((m,i) => {
     const t = taken[m]; let st = 'réserve', c = 'var(--mute)', bd = 'var(--line)', op = 1;
-    if (t && t.side === 'us' && t.kind === k) { used++; st = 'joué ✓'; c = color; bd = color; }
+    if (t && t.side === 'us' && t.kind === k) { used++; st = k === 'ban' ? 'banni ✓' : 'pické ✓'; c = color; bd = color; }
     else if (t) { st = lab(t).toLowerCase(); c = '#9CC2FF'; op = .5; }
     else if (used < 2) { used++; st = used === 1 ? 'prochain choix' : 'ensuite'; c = color; bd = color; }
     return `<div class="tile" style="border-color:${bd};opacity:${op};cursor:default"><img src="${mapImg(m)}" alt=""><span class="n" style="background:${bd==='var(--line)'?'#3A4A42':color}">${i+1}</span><b style="${t&&!(t.side==='us'&&t.kind===k)?'text-decoration:line-through':''}">${esc(m)}</b><small style="color:${c}">${st}</small></div>`; }).join(''); };
@@ -1183,12 +1185,12 @@ function vPickban() {
     ${vPlans()}
     ${P ? `<div class="pbrow"><div class="cut"><div style="display:flex;flex-direction:column;gap:10px">
       ${vPlanHead(P)}
+      ${vPlanInfo(P)}
       <h2>${claw()}Le plan ${team==='nyffin'?'NYFFIN':'Mystic'}</h2>
       <div class="mono" style="font-size:10px;color:#FFB774">NOS 3 BANS, DANS L'ORDRE</div>
       ${coachOn() ? `<div class="grid3">${[0,1,2].map(i => sel('bans',i)).join('')}</div>` : `<div class="grid3">${line('ban', P.bans.filter(Boolean), '#FFB774')}</div>`}
       <div class="mono" style="font-size:10px;color:var(--acc)">NOS ${NPICK(P)} PICKS, DANS L'ORDRE</div>
       ${coachOn() ? `<div class="grid3">${[...Array(NPICK(P)).keys()].map(i => sel('picks',i)).join('')}</div>` : `<div class="grid3">${line('pick', P.picks.slice(0, NPICK(P)).filter(Boolean), 'var(--acc)')}</div>`}
-      ${vPlanInfo(P)}
     </div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <h2>${claw('#9CC2FF')}Déroulement du pick &amp; ban</h2>
