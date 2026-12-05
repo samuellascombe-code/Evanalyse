@@ -32,3 +32,11 @@ test('assignKda range les blocs K, D, A d’après leur position, même à deux 
   // A manquant (illisible) : la case reste vide
   assert.deepEqual(assignKda([[676, 693], [749, 764]], c), [[676, 693], [749, 764], null]);
 });
+import { looksRead } from '../../extension/src/core/endscreen.js';
+test('looksRead : un plan caméra (faux positif couleur) sans colonnes joueurs est écarté', () => {
+  const row = n => ({ players: Array.from({ length: n }, () => ({})), pct: null });
+  assert.equal(looksRead(row(4), row(4)), true);
+  assert.equal(looksRead(row(3), row(5)), true);
+  assert.equal(looksRead(row(0), row(1)), false);
+  assert.equal(looksRead(row(4), row(1)), false);
+});

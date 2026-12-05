@@ -84,3 +84,6 @@ export function readEndScreen(frame, templates) {
   const valid = top.players.length >= 3 && bot.players.length >= 3 && isValidScore(top.pct, bot.pct);
   return { valid, top, bot };
 }
+
+// Garde-fou contre les faux positifs (plans caméra aux couleurs proches) : il faut des colonnes joueurs en haut et en bas.
+export const looksRead = (top, bot) => top.players.length >= 3 && bot.players.length >= 3;

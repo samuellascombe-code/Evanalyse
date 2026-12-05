@@ -21,3 +21,7 @@ export function similarity(a, b) { // 1 = identique ; corrélation des niveaux d
   let num = 0, da = 0, db = 0; for (let i = 0; i < n; i++) { const x = a[i] - ma, y = b[i] - mb; num += x * y; da += x * x; db += y * y; }
   return da && db ? num / Math.sqrt(da * db) : 0;
 }
+
+// Signatures d'écran stockées en base64 (Node et navigateur).
+export const packGray = s => (typeof btoa === 'function' ? btoa(String.fromCharCode(...s)) : Buffer.from(s).toString('base64'));
+export const unpackGray = b => Uint8Array.from(typeof atob === 'function' ? atob(b) : Buffer.from(b, 'base64').toString('binary'), c => c.charCodeAt(0));
