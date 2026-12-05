@@ -49,6 +49,13 @@ h2{margin:0;font:600 15px 'Chakra Petch',sans-serif;letter-spacing:.06em;display
 .cut{background:var(--accLine);padding:1px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
 .cut>div{background:linear-gradient(135deg,var(--accDeep),var(--card) 65%);padding:14px 16px;clip-path:polygon(0 0,calc(100% - 17.6px) 0,100% 17.6px,100% 100%,0 100%)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+/* Squelettes de chargement */
+.sk{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.sk::after{content:'';position:absolute;inset:0;transform:translateX(-100%);background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--ink) 6%,transparent),transparent);animation:skx 1.3s ease-in-out infinite}
+.skl{height:10px;border-radius:5px;background:var(--line)}
+.skc{width:40px;height:40px;border-radius:50%;background:var(--line);flex:none}
+@keyframes skx{to{transform:translateX(100%)}}
+@media (prefers-reduced-motion:reduce){.sk::after{animation:none}}
 .mono{font-family:'JetBrains Mono',monospace}
 .av{width:42px;height:42px;border-radius:50%;object-fit:cover;border:1.5px solid var(--acc);background:var(--accDeep);flex:none}
 .row{display:flex;align-items:center;gap:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%;text-align:left;cursor:pointer;color:var(--ink)}
@@ -458,7 +465,7 @@ const SNAP = (() => {
   return {players, games, stats, axes:[]};
 })();
 
-let data = {players:[], games:[], stats:[], axes:[]}, live = false, team = 'mystic', compare = [];
+let data = {players:[], games:[], stats:[], axes:[]}, loading = true, live = false, team = 'mystic', compare = [];
 /* ---------- Données : API Vercel protégée par code (remplace le connecteur Notion de l'artefact) ---------- */
 /* Code mémorisé : localStorage + cookie d'un an en secours (si le navigateur vide l'un des deux, l'autre le restaure) */
 const CK = 'evanalyse-code';
@@ -571,7 +578,7 @@ async function loadNotion() {
     if (AUTH) { prefs.me = AUTH.me; if (!isCoach()) prefs.coach = false; savePrefs(); if (!AUTH.teams.includes(team)) { setTeam(AUTH.home || AUTH.teams[0]); } else updateMe(); }
     setStatus((live ? 'Notion en direct · ' : 'Données du ' + (d.asOf || '02/12') + ' · ') + d.games.length + ' games · ' + new Date().toLocaleTimeString('fr-FR', {hour:'2-digit', minute:'2-digit'}), live);
   } catch (e) { setStatus('Serveur injoignable', false); }
-  render();
+  loading = false; render();
 }
 function vLogin() {
   return `<div style="display:flex;flex-direction:column;gap:14px;padding-top:30px;max-width:420px">
@@ -1145,7 +1152,20 @@ function render() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'joueurs';
   const v = h.startsWith('joueur-') ? 'joueurs' : h;
   document.querySelectorAll('nav a').forEach(a => { if (a.dataset.v === v) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  if (loading) { view.innerHTML = vSkeleton(h.startsWith('joueur-') ? 'joueur' : v); return; }
   view.innerHTML = h.startsWith('joueur-') ? vJoueur(h.slice(7)) : ({matchs:vMatchs, maps:vMaps, pickban:vPickban}[h] || vJoueurs)();
+}
+/* Squelette affiché tant que les données Notion ne sont pas arrivées (premier chargement seulement) */
+function vSkeleton(v) {
+  const T = {joueurs:'Joueurs', matchs:'Matchs', maps:'Maps', pickban:'Pick & ban', joueur:'Joueur'}[v] || 'Joueurs';
+  const line = (w, h = 10) => `<div class="skl" style="width:${w};height:${h}px"></div>`;
+  const row = () => `<div class="sk" style="display:flex;align-items:center;gap:12px;padding:12px"><div class="skc"></div><div style="flex:1;display:flex;flex-direction:column;gap:8px">${line('40%', 12)}${line('70%')}</div><div class="skl" style="width:44px;height:30px;border-radius:8px"></div></div>`;
+  const tile = () => `<div class="sk" style="height:58px"></div>`;
+  const body = v === 'maps' ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px">${Array.from({length:12}, tile).join('')}</div>`
+    : v === 'matchs' ? Array.from({length:5}, () => `<div class="sk" style="padding:14px;display:flex;flex-direction:column;gap:10px">${line('55%', 12)}${line('30%')}</div>`).join('')
+    : v === 'pickban' ? `<div class="sk" style="height:220px"></div><div class="sk" style="height:140px"></div>`
+    : `<div class="sk" style="height:96px"></div><div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px">${Array.from({length:5}, row).join('')}</div>`;
+  return `<div aria-busy="true" aria-label="Chargement" style="display:flex;flex-direction:column;gap:12px"><h1>${claw()}${T}</h1><div style="display:flex;gap:8px;margin-top:4px"><div class="skl" style="width:240px;height:34px;border-radius:8px"></div></div>${body}</div>`;
 }
 function setTeam(t) {
   if (AUTH && !AUTH.teams.includes(t)) t = AUTH.home || AUTH.teams[0];
