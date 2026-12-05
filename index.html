@@ -746,7 +746,7 @@ function vJoueurs() {
       <div class="mono" style="font-size:30px;font-weight:700;color:var(--acc)">${top.impact}</div>
     </div></a>
     <div class="list" style="display:flex;flex-direction:column;gap:8px">${rows}</div>
-    <div class="sub">Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture (les branches de l'araignée), avec au moins 10 points d'écart dans l'équipe. Victoires : gagner contre une équipe forte rapporte beaucoup, contre une faible un peu ; perdre contre une forte coûte peu, contre une faible très cher. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
+    <details class="sub"><summary style="cursor:pointer;color:var(--mute)">Comment est calculé le score d'impact ?</summary><div class="sub" style="margin-top:6px">Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture (les branches de l'araignée), avec au moins 10 points d'écart dans l'équipe. Victoires : gagner contre une équipe forte rapporte beaucoup, contre une faible un peu ; perdre contre une forte coûte peu, contre une faible très cher. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div></details>
     ${vMapStrip()}
     <h2>${claw()}Comparer</h2>
     <div class="pills">${pills}</div>
