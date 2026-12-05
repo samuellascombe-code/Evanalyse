@@ -13,7 +13,20 @@ export function binarizeField(img) {
 }
 
 // Glyphes = colonnes contiguës contenant du texte, bornées en hauteur. Les miettes (< 30 % de la hauteur max) sont ignorées.
-export function segment({ w, h, b }) {
+// Bande de texte principale : la plus haute suite de lignes contenant du texte (écarte étiquettes et bruit au-dessus / au-dessous).
+export function mainBand({ w, h, b }) {
+  let best = [0, -1], s = -1;
+  for (let y = 0; y <= h; y++) {
+    let n = 0; if (y < h) for (let x = 0; x < w; x++) n += b[y * w + x];
+    if (n && s < 0) s = y;
+    if (!n && s >= 0) { if (y - s > best[1] - best[0] + 1) best = [s, y - 1]; s = -1; }
+  }
+  return best;
+}
+
+export function segment(bin) {
+  const { w, h } = bin, [ya, yb] = mainBand(bin), b = new Uint8Array(bin.b.length);
+  for (let y = ya; y <= yb; y++) for (let x = 0; x < w; x++) b[y * w + x] = bin.b[y * w + x];
   const col = new Array(w).fill(0);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) col[x] += b[y * w + x];
   const boxes = [];

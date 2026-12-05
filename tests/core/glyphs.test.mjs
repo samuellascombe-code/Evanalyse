@@ -31,3 +31,14 @@ test('readNumber renvoie null si un glyphe ne ressemble à aucun modèle', () =>
   const img = draw('1'); for (let y = 4; y < 20; y++) for (let x = 4; x < 15; x++) img.data.set([240, 240, 240, 255], (y * img.width + x) * 4); // bloc plein, ne ressemble à aucun chiffre
   const r = readNumber(img, tpl); assert.equal(r.value, null);
 });
+
+test('segment ignore un bandeau séparé au-dessus des chiffres (étiquette d’équipe)', () => {
+  const img = draw('10');
+  const big = { width: img.width, height: 40, data: new Uint8ClampedArray(img.width * 40 * 4) };
+  for (let i = 0; i < img.width * 40; i++) big.data.set([30, 30, 30, 255], i * 4);
+  big.data.set(img.data, img.width * 14 * 4);                   // chiffres décalés de 14 lignes
+  for (let y = 1; y < 6; y++) for (let x = 2; x < 30; x++) big.data.set([240, 240, 240, 255], (y * img.width + x) * 4); // bandeau
+  const boxes = segment(binarizeField(big));
+  assert.equal(boxes.length, 2);
+  assert.ok(boxes.every(k => k.y0 >= 14), 'le bandeau ne doit pas étirer les boîtes');
+});
