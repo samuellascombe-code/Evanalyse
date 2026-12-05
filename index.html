@@ -618,7 +618,10 @@ function setStatus(t, ok) { document.getElementById('statusTxt').textContent = t
 const RANGE = {kills:[-3, 14], deaths:[13, 2.5], assists:[-1.5, 5.8], capture:[-100, 310], wr:[-0.4, 1.1]};
 /* L'araignée a un plancher plus sévère que l'impact : même sommet, mais le centre est utilisé pour creuser les écarts entre joueurs */
 /* Calibrée pour que les meilleures stats de Mystic approchent 90 et celles de NYFFIN 70 (≈ 20 points d'écart) */
-const RADAR = {kills:[-1.5, 13.5], deaths:[13.3, 3.3], assists:[-2, 5.6], capture:[-20, 300], wr:[-0.4, 1.1]};
+/* Échelle de l'impact (calibrage : meilleur Mystic ~90, meilleur NYFFIN ~70) */
+const IMPACT_R = {kills:[-1.5, 13.5], deaths:[13.3, 3.3], assists:[-2, 5.6], capture:[-20, 300], wr:[-0.4, 1.1]};
+/* Échelle de l'araignée : même sommet, plancher plus haut pour que les points faibles (même chez Mystic) creusent le centre ; capture plus exigeante */
+const RADAR = {kills:[2, 13.5], deaths:[11, 3.3], assists:[0.5, 5.6], capture:[60, 320], wr:[0, 1.1]};
 /* Capture = score − 50 par kill − 25 par assist (barème EVA) : ce que le joueur a marqué sur les points */
 const PTS = {kill:50, assist:25};
 const clamp01 = v => Math.max(0, Math.min(1, v));
@@ -669,7 +672,7 @@ function compute() {
   for (let i = list.length - 1; i >= 0; i--) if (notPlayer(list[i].name)) list.splice(i, 1);
   list.forEach(p => {
     p.radar = axesOf(p, RADAR);
-    p.impact = impactOfAxes(p.radar);
+    p.impact = impactOfAxes(axesOf(p, IMPACT_R));
   });
   /* Écart dans l'équipe : si les joueurs (5 games ou plus) sont tassés sur moins de 10 points, on étire autour de leur moyenne
      pour obtenir au moins 10 points entre le plus et le moins performant. Une équipe déjà étalée n'est pas touchée. */
@@ -991,7 +994,7 @@ function mapAnalysis() {
     const ps = players.filter(p => p.maps[m]).map(p => { const v = p.maps[m]; return {name:p.name, n:v.n, w:v.w, avg:v.ns ? v.sc/v.ns : 0, kda:(v.k + (v.a || 0))/(v.d || 1), adj:{wr:v.wc/v.n, avg:v.ns ? v.scc/v.ns : 0, kda:v.kac/(v.d || 1), apm:v.na ? v.ac/v.na : 0}}; });
     /* Note par map : même formule que l'impact, calculée uniquement sur les games de la map (aucun lissage).
        Peu de games = note peu fiable, signalée par le point « · » et la bordure pointillée. */
-    ps.forEach(x => x.score = impactOfAxes(axesOf(p0[x.name].maps[m], RADAR)));
+    ps.forEach(x => x.score = impactOfAxes(axesOf(p0[x.name].maps[m], IMPACT_R)));
     ps.sort((a,b) => b.score - a.score);
     /* compo : les 4 meilleurs scores sur la map ; s'il en manque, on complète avec les meilleurs impacts globaux */
     let best = ps.slice(0, 4);
