@@ -11,7 +11,7 @@ Note de reprise pour continuer le travail dans une autre session Claude. À lire
 
 ## Liens
 
-- App : https://evanalyse-zeta.vercel.app. Les codes d'accès sont dans la note de projet claude.ai « claude/evanalyse.md », jamais dans git.
+- App : https://evanalyse-zeta.vercel.app. Les codes d'accès ne sont écrits nulle part : c'est Zer0 qui les donne.
 - Git : https://github.com/samuellascombe-code/evanalyse (branche `main`).
 - Vercel :
   - projet `prj_PAVXl5FrY6rZsGAOR5UahQoMsF7Y`, team `team_G22NKruq5diXWNU9n6UFeJiu` ;
