@@ -36,6 +36,15 @@ export function pickColumns(runs) {
   return best.slice(0, 4);
 }
 
+// Blocs de texte de la bande K/D/A d'un joueur → [K, D, A] (null si absent), au plus proche des positions attendues.
+export function assignKda(runs, c) {
+  return KDA_OFFSETS.map(o => {
+    let best = null, bd = 30;
+    for (const r of runs) { const d = Math.abs((r[0] + r[1]) / 2 - (c + o)); if (d < bd) { bd = d; best = r; } }
+    return best;
+  });
+}
+
 export function pctFromLabels(labels) {
   const i = labels.indexOf('%'), digits = (i < 0 ? labels : labels.slice(0, i)).filter(l => /\d/.test(l));
   if (!digits.length) return null;
@@ -58,8 +67,9 @@ export function readRow(frame, rk, templates) {
   const R = ROWS[rk];
   const cols = pickColumns(runsOf(binarizeField(crop(frame, { x: BAND.x, y: R.score, w: BAND.w, h: BAND.h })), BAND.x));
   const players = cols.map(c => {
-    const [score, k, d, a] = [{ x: c - 62, y: R.score, w: 124 }, ...KDA_OFFSETS.map(o => ({ x: c + o - 26, y: R.kda, w: 52 }))]
-      .map(r => toNumber(fieldGlyphs(frame, { x: Math.round(r.x), y: r.y, w: r.w, h: BAND.h }, templates)));
+    const x0 = Math.round(c - 110), kdaRuns = runsOf(binarizeField(crop(frame, { x: x0, y: R.kda, w: 215, h: BAND.h })), x0, 8);
+    const score = toNumber(fieldGlyphs(frame, { x: Math.round(c - 62), y: R.score, w: 124, h: BAND.h }, templates));
+    const [k, d, a] = assignKda(kdaRuns, c).map(r => r ? toNumber(fieldGlyphs(frame, { x: r[0] - 3, y: R.kda, w: r[1] - r[0] + 7, h: BAND.h }, templates)) : { value: null, conf: 0 });
     return { c, score, k, d, a, conf: Math.min(score.conf, k.conf, d.conf, a.conf) };
   }).filter(p => p.k.value !== null || p.d.value !== null || p.a.value !== null);
   const pg = fieldGlyphs(frame, { x: 20, y: R.pct, w: 360, h: 150 }, templates);

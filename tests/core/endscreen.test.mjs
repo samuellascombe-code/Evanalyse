@@ -25,3 +25,10 @@ test('isValidScore : map finie au temps (47-57) valide, map annulée (0-0) rejet
   assert.equal(isValidScore(0, 0), false);
   assert.equal(isValidScore(null, 100), false);
 });
+import { assignKda } from '../../extension/src/core/endscreen.js';
+test('assignKda range les blocs K, D, A d’après leur position, même à deux chiffres', () => {
+  const c = 760; // centre du score
+  assert.deepEqual(assignKda([[672, 702], [750, 766], [812, 828]], c), [[672, 702], [750, 766], [812, 828]]);
+  // A manquant (illisible) : la case reste vide
+  assert.deepEqual(assignKda([[676, 693], [749, 764]], c), [[676, 693], [749, 764], null]);
+});

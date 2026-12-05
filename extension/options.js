@@ -1,0 +1,2 @@
+chrome.storage.local.get({ api: 'https://evanalyse-zeta.vercel.app', code: '' }, o => { document.getElementById('api').value = o.api; document.getElementById('code').value = o.code; });
+document.getElementById('save').onclick = () => chrome.storage.local.set({ api: document.getElementById('api').value.trim(), code: document.getElementById('code').value.trim() }, () => { document.getElementById('ok').textContent = 'Enregistré'; });
