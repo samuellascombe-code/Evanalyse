@@ -48,6 +48,7 @@ h2{margin:0;font:600 15px 'Chakra Petch',sans-serif;letter-spacing:.06em;display
 .claw{flex:none}
 .cut{background:var(--accLine);padding:1px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
 .cut>div{background:linear-gradient(135deg,var(--accDeep),var(--card) 65%);padding:14px 16px;clip-path:polygon(0 0,calc(100% - 17.6px) 0,100% 17.6px,100% 100%,0 100%)}
+a.cut{cursor:pointer;transition:background .15s}a.cut:hover{background:var(--acc)}a.cut:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
 /* Squelettes de chargement */
 .sk{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-radius:10px}
@@ -737,13 +738,13 @@ function vJoueurs() {
     return `<tr><td>${a}</td>${sel.map((p,j) => `<td class="num" style="${vs[j]===m&&sel.length>1?`color:${colorOf(sel[j].name)};font-weight:700`:''}">${p.radar[i]}</td>`).join('')}</tr>`; }).join('');
   return `
     <div><h1>${claw()}Joueurs</h1><div class="sub" style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px">${seasonSeg()}<span>Depuis le ${frDate(statsFrom())} · ${TG().length} games · ${live?'Notion':'données du 02/12'}</span></div></div>
-    <div class="cut"><div style="display:flex;align-items:center;gap:14px">
+    <a class="cut" href="#joueur-${esc(top.name)}" aria-label="Voir la fiche de ${esc(top.name)}" style="display:block;text-decoration:none;color:inherit"><div style="display:flex;align-items:center;gap:14px">
       <img class="av" src="${photo(top.name)}" alt="" style="width:58px;height:58px;border-width:2px;box-shadow:0 0 22px color-mix(in srgb,var(--acc) 45%,transparent)">
       <div style="flex:1"><div class="mono" style="font-size:10px;color:var(--acc)">MEILLEUR SCORE D'IMPACT</div>
         <div style="font:700 22px 'Chakra Petch'">${esc(top.name)}</div>
         <div class="sub">Score moyen ${Math.round(top.avg)} · KDA ${f2(top.kda)} · ${top.n} games</div></div>
       <div class="mono" style="font-size:30px;font-weight:700;color:var(--acc)">${top.impact}</div>
-    </div></div>
+    </div></a>
     <div class="list" style="display:flex;flex-direction:column;gap:8px">${rows}</div>
     <div class="sub">Impact = 40 % victoires, 20 % kills, 15 % survie, 15 % assists, 10 % capture (les branches de l'araignée), avec au moins 10 points d'écart dans l'équipe. Victoires : gagner contre une équipe forte rapporte beaucoup, contre une faible un peu ; perdre contre une forte coûte peu, contre une faible très cher. Capture = score − 50 par kill − 25 par assist. Chaque game est pondérée par le niveau de l'adversaire : ${LEVELS.map(([l,c]) => l + ' ×' + String(c).replace('.', ',')).join(' · ')} (Division non renseignée ×1).</div>
     ${vMapStrip()}
