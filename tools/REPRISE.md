@@ -102,7 +102,7 @@ Import en cours, de la VOD la plus récente à la plus ancienne. Détail dans `t
 - Reste à faire :
   - MCT vs. OG 12/08 (`Ci2_5iSOPfc`, match 3bb698f8388f80809867f0d568108bca) ;
   - MTC vs. WTX 29/07 (`-uj2c4SwHbE`, match 3ad698f8388f8048a1e5c4846fedc4cd).
-- Warthox 11/11 : lu mais pas importé. Les pseudos sont des surnoms (FAZEXIPY, CHEVALIERNOIR, BUISSONAUCHOMAGE, JETONFORTNITE) ; demander à Zer0 qui est qui. Données dans le journal.
+- Warthox 11/11 : lu mais pas importé (données dans le journal). JETONFORTNITE = Ziter, FAZEXIPY = Ipy sans doute ; demander à Zer0 qui sont CHEVALIERNOIR et BUISSONAUCHOMAGE.
 - Non traitées, VOD de diffusion :
   - Summit 2 du 27/09 : GLC, INES, LYC, V.Supra ;
   - Summit 3 Shifters du 25/10 ;
