@@ -71,8 +71,11 @@ async function fromNotion(token, auth) {
   const hidden = new Set(P.filter(p => (p.properties["Masqué dans l'app"] || {}).checkbox).map(p => nid(p.id)));
   const games = G.map(g => { const t = txt(g.properties['Game']); const mt = mById[rel(g.properties['Match'])[0]]; return { id: nid(g.id), matchId: mt ? mt.id : '', vod: (g.properties['VOD (timestamp)'] && g.properties['VOD (timestamp)'].url) || '', title: t, match: mt ? mt.title : t.split(' · ')[0], space: mt && mt.space, date: mt && mt.date, map: sel(g.properties['Map']), win: !!(g.properties['Victoire'] || {}).checkbox, us: num(g.properties['% Nous']), them: num(g.properties['% Eux']), num: num(g.properties['N° game']) || 0 }; });
   /* Une game où a joué un joueur masqué (hors roster actuel) est retirée en entier : on ne garde que les games du roster actuel */
-  const hiddenGames = new Set(S.filter(s => hidden.has(rel(s.properties['Joueur'])[0])).map(s => rel(s.properties['Game'])[0]));
-  const stats = S.filter(s => !hiddenGames.has(rel(s.properties['Game'])[0])).map(s => ({ player: pname[rel(s.properties['Joueur'])[0]], game: rel(s.properties['Game'])[0], score: num(s.properties['Score']), k: num(s.properties['Kills']) || 0, d: num(s.properties['Morts']) || 0, a: num(s.properties['Assists']) })).filter(s => s.player && s.game);
+  /* … sauf si le match a la case « Garder avec remplaçant » cochée (ex. NFN vs NC2A avec Joshbot) */
+  const keepM = new Set(M.filter(m => (m.properties['Garder avec remplaçant'] || {}).checkbox).map(m => nid(m.id)));
+  const gMatch = {}; G.forEach(g => gMatch[nid(g.id)] = rel(g.properties['Match'])[0]);
+  const hiddenGames = new Set(S.filter(s => hidden.has(rel(s.properties['Joueur'])[0])).map(s => rel(s.properties['Game'])[0]).filter(g => !keepM.has(gMatch[g])));
+  const stats = S.filter(s => !hiddenGames.has(rel(s.properties['Game'])[0]) && !hidden.has(rel(s.properties['Joueur'])[0])).map(s => ({ player: pname[rel(s.properties['Joueur'])[0]], game: rel(s.properties['Game'])[0], score: num(s.properties['Score']), k: num(s.properties['Kills']) || 0, d: num(s.properties['Morts']) || 0, a: num(s.properties['Assists']) })).filter(s => s.player && s.game);
   const axOf = (a, space) => { const p = a.properties; return { id: nid(a.id), space, player: pname[rel(p['Joueur'])[0]], type: sel(p['Type']) || "Piste d'amélioration", title: txt(p['Axe']), text: txt(p['Texte pour le joueur']),
     ind: txt(p['Objectif mesurable']) || txt(p['Indicateur']), status: sel(p['Statut']) || 'En cours', engaged: !!(p['Engagé'] || {}).checkbox, engDate: dt(p['Engagé le']), valDate: dt(p['Validé le']), order: num(p['Ordre']) }; };
   const axes = [...A1.map(a => axOf(a, 'mystic')), ...A2.map(a => axOf(a, 'nyffin'))].filter(a => a.player);
