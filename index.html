@@ -188,6 +188,7 @@ textarea.inp{width:100%;resize:vertical}
 .tile.gone img{filter:grayscale(.6) brightness(.3)}.tile.gone b,.tile.gone small{opacity:.55}.tile.gone{cursor:default}
 .tile .x{position:absolute;top:2px;right:0;left:0;height:40px;display:grid;place-items:center;font:800 26px 'Chakra Petch',sans-serif}
 .tile.ban{border-color:#7A2A2A}.tile.ban .x{color:#FF5A5A}.tile.pick{border-color:var(--accLine)}.tile.pick .x{color:#2EE58A}
+.pbsetup .seg{justify-self:start}
 .pbbar{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px}
 .pbstep{position:relative;min-height:46px;border:1.5px solid var(--line);border-top:3px solid var(--c);border-radius:6px;overflow:hidden;background:var(--card2);display:flex;flex-direction:column;justify-content:flex-end;padding:3px 4px;opacity:.55}
 .pbstep img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:brightness(.45)}
@@ -1198,7 +1199,7 @@ function vPickban() {
     </div></div>
     <div class="card" style="display:flex;flex-direction:column;gap:10px">
       <h2>${claw('#9CC2FF')}Déroulement du pick &amp; ban</h2>
-      <div style="display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center">
+      <div class="pbsetup" style="display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center">
         <span class="sub">Choix des maps</span><span class="seg" role="group" aria-label="Qui a le choix des maps">${[['us', US()], ['opp', OPP]].map(([v, l]) => `<button class="btn" data-pbfirst="${v}" aria-pressed="${meta.first === v}">${esc(l)}</button>`).join('')}</span>
         <span class="sub">Notre couleur</span><span class="seg" role="group" aria-label="Notre couleur">${[['blue', 'Bleu'], ['orange', 'Orange']].map(([v, l]) => `<button class="btn" data-pbcolor="${v}" aria-pressed="${meta.color === v}" style="${meta.color === v ? `background:${COL[v]};border-color:${COL[v]}` : `color:${COL[v]}`}">${l}</button>`).join('')}</span>
       </div>
