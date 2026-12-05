@@ -590,11 +590,13 @@ function setStatus(t, ok) { document.getElementById('statusTxt').textContent = t
    Toutes les valeurs sont pondérées par le niveau de l'adversaire (kills, assists, capture et victoires × coef ; morts ÷ coef). */
 /* 100 = haut de la scène ; ~50 = joueur moyen de la scène (toutes divisions). Calibré pour Mystic ~80-90 au mieux, NYFFIN ~60-70. */
 const RANGE = {kills:[-3, 14], deaths:[13, 2.5], assists:[-1.5, 5.8], capture:[-100, 310], wr:[-0.5, 1.2]};
+/* L'araignée a un plancher plus sévère que l'impact : même sommet, mais le centre est utilisé pour creuser les écarts entre joueurs */
+const RADAR = {kills:[1.5, 14], deaths:[11, 2.5], assists:[0.3, 5.8], capture:[20, 310], wr:[0, 1.2]};
 /* Capture = score − 50 par kill − 25 par assist (barème EVA) : ce que le joueur a marqué sur les points */
 const PTS = {kill:50, assist:25};
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const scale = (v, [lo, hi]) => Math.round(clamp01((v - lo)/(hi - lo)) * 100);
-const axesOf = o => { const n = o.n || 1; return [scale(o.kw/n, RANGE.kills), scale(o.dw/n, RANGE.deaths), scale(o.naw ? o.aw/o.naw : 0, RANGE.assists), scale(o.ncw ? o.capw/o.ncw : 0, RANGE.capture), scale(o.wc/n, RANGE.wr)]; };
+const axesOf = (o, R = RANGE) => { const n = o.n || 1; return [scale(o.kw/n, R.kills), scale(o.dw/n, R.deaths), scale(o.naw ? o.aw/o.naw : 0, R.assists), scale(o.ncw ? o.capw/o.ncw : 0, R.capture), scale(o.wc/n, R.wr)]; };
 /* Impact = 40 % winrate + 15 % kills + 15 % survie + 15 % assists + 15 % capture, sur les mêmes branches que l'araignée */
 const impactOfAxes = ax => Math.round(0.15*(ax[0] + ax[1] + ax[2] + ax[3]) + 0.4*ax[4]);
 /* Niveau de l'adversaire (champ Division des fiches Adversaires, on prend son meilleur niveau) :
@@ -631,8 +633,8 @@ function compute() {
   const adj = o => ({wr:o.wc/(o.n || 1), avg:o.nsc ? o.scc/o.ns : 0, kda:o.kac/(o.d || 1), apm:o.nac ? o.ac/o.na : 0});
   const list = Object.values(P).map(p => ({...p, avg:p.ns ? p.sc/p.ns : 0, kd:p.d ? p.k/p.d : p.k, kda:(p.k + p.a)/(p.d || 1), wr:p.n ? p.w/p.n : 0, kpm:p.k/p.n, dpm:p.d/p.n, apm:p.na ? p.a/p.na : 0, adj:adj(p)}));
   list.forEach(p => {
-    p.radar = axesOf(p);
-    p.impact = impactOfAxes(p.radar);
+    p.radar = axesOf(p, RADAR);
+    p.impact = impactOfAxes(axesOf(p));
   });
   list.sort((a,b) => b.impact - a.impact);
   const maps = {};
@@ -708,7 +710,7 @@ function vJoueurs() {
     <div class="pills">${pills}</div>
     <div class="duo"><div class="card">${radarSVG(sel.map(p => ({v:p.radar, c:colorOf(p.name)})))}</div>
     <div class="card"><table><tr><th>Sur 100</th>${sel.map(p => `<th style="color:${colorOf(p.name)}">${esc(p.name)}</th>`).join('')}</tr>${table}</table>
-    <div class="sub" style="margin-top:8px">Échelle fixe de la scène, pondérée par le niveau adverse : 100 = le haut de la scène (${RANGE.kills[1]} kills, ${RANGE.deaths[1]} morts, ${RANGE.assists[1]} assists, ${RANGE.capture[1]} points de capture par game, winrate pondéré ${RANGE.wr[1]*100} %) ; 50 ≈ un joueur moyen, toutes divisions confondues.</div></div></div>`;
+    <div class="sub" style="margin-top:8px">Échelle fixe de la scène, pondérée par le niveau adverse : 100 = le haut de la scène (${RADAR.kills[1]} kills, ${RADAR.deaths[1]} morts, ${RADAR.assists[1]} assists, ${RADAR.capture[1]} points de capture par game, winrate pondéré ${RADAR.wr[1]*100} %) ; 0 = ${RADAR.kills[0]} kills, ${RADAR.deaths[0]} morts, ${RADAR.assists[0]} assists, ${RADAR.capture[0]} de capture, 0 % de winrate.</div></div></div>`;
 }
 function vJoueur(name) {
   const {players} = compute();
