@@ -75,6 +75,28 @@ module.exports = async (req, res) => {
       }
       return res.end(JSON.stringify({ pages }));
     }
+    if (tool === 'import-game') {
+      /* Saisie d'une game NYFFIN lue sur une VOD : la game (base Games, reliée au match) + une ligne de stats par joueur. Coach NYFFIN uniquement. */
+      if (!auth.coach.includes('nyffin')) { res.statusCode = 403; return res.end('{"error":"réservé aux coachs NYFFIN"}'); }
+      const { match, title, vod, n, map, us, them, t, p = {} } = args;
+      const GAMES = '42a698f8-388f-8138-8758-000b600721c4', STATS = '42a698f8-388f-81f8-a5c8-000b57273da6';
+      const pl = await fetch(`https://api.notion.com/v1/data_sources/${PLAYERS.nyffin}/query`, { method: 'POST', headers: H, body: JSON.stringify({ page_size: 100 }) }).then(r => r.json());
+      const pid = {}; (pl.results || []).forEach(x => pid[plain(x.properties['Pseudo'])] = x.id);
+      const miss = Object.keys(p).filter(k => !pid[k]); if (miss.length) throw new Error('joueur inconnu : ' + miss.join(', '));
+      const txt = v => [{ text: { content: String(v) } }];
+      const gr = await fetch('https://api.notion.com/v1/pages', { method: 'POST', headers: H, body: JSON.stringify({ parent: { type: 'data_source_id', data_source_id: GAMES }, properties: {
+        'Game': { title: txt(title) }, 'Match': { relation: [{ id: uuid(match) }] }, 'Map': { select: { name: map } }, 'Victoire': { checkbox: us > them },
+        '% Nous': { number: us }, '% Eux': { number: them }, 'N° game': { number: n }, 'VOD (timestamp)': { url: `https://youtu.be/${vod}?t=${t}` } } }) });
+      const gj = await gr.json(); if (!gr.ok) throw new Error(gj.message || 'notion ' + gr.status);
+      const ids = [];
+      for (const [name, [sc, k, d, a]] of Object.entries(p)) {
+        const r = await fetch('https://api.notion.com/v1/pages', { method: 'POST', headers: H, body: JSON.stringify({ parent: { type: 'data_source_id', data_source_id: STATS }, properties: {
+          'Ligne': { title: txt(`${name} · ${title}`) }, 'Joueur': { relation: [{ id: pid[name] }] }, 'Game': { relation: [{ id: gj.id }] },
+          'Score': { number: sc }, 'Kills': { number: k }, 'Morts': { number: d }, 'Assists': { number: a } } }) });
+        const j = await r.json(); if (!r.ok) throw new Error(j.message || 'notion ' + r.status); ids.push(j.id);
+      }
+      return res.end(JSON.stringify({ game: gj.id, stats: ids.length }));
+    }
     throw new Error('outil refusé');
   } catch (e) { res.statusCode = 502; res.end(JSON.stringify({ error: String(e.message || e) })); }
 };
